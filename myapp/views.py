@@ -1,0 +1,532 @@
+from django.db import models
+from django.shortcuts import get_object_or_404
+from django.utils import timezone
+from django.conf import settings
+
+from rest_framework import viewsets, generics, status
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.exceptions import PermissionDenied
+from .mpesa import initiate_stk_push
+
+from .models import Membership, Chama, Contribution, Loan, Account
+from .serializers import (
+    MembershipSerializer,
+    ChamaSerializer,
+    MemberAccountSerializer,
+    ContributionSerializer,
+    LoanSerializer,
+    AccountSerializer
+)
+
+
+class MembershipViewSet(viewsets.ReadOnlyModelViewSet):
+    serializer_class = MembershipSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        user_chamas = Membership.objects.filter(
+            user=self.request.user,
+            status='Active'
+        ).values_list('chama_id', flat=True)
+
+        return Membership.objects.filter(
+            chama_id__in=user_chamas
+        ).distinct()
+
+
+class ChamaViewSet(viewsets.ModelViewSet):
+    serializer_class = ChamaSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        user_chamas = Membership.objects.filter(
+            user=self.request.user,
+            status='Active'
+        ).values_list('chama_id', flat=True)
+
+        return Chama.objects.filter(
+            id__in=user_chamas
+        ).distinct()
+
+    def perform_update(self, serializer):
+        chama = self.get_object()
+
+        is_chairperson = Membership.objects.filter(
+            user=self.request.user,
+            chama=chama,
+            role='Chairperson',
+            status='Active'
+        ).exists()
+
+        if not is_chairperson:
+            raise PermissionDenied(
+                "Only an active Chairperson can update this Chama."
+            )
+
+        serializer.save()
+
+    def perform_destroy(self, instance):
+        is_chairperson = Membership.objects.filter(
+            user=self.request.user,
+            chama=instance,
+            role='Chairperson',
+            status='Active'
+        ).exists()
+
+        if not is_chairperson:
+            raise PermissionDenied(
+                "Only an active Chairperson can delete this Chama."
+            )
+
+        instance.delete()
+
+
+class MemberAccountCreateView(generics.CreateAPIView):
+    queryset = Membership.objects.all()
+    serializer_class = MemberAccountSerializer
+    permission_classes = [IsAuthenticated]
+
+    def perform_create(self, serializer):
+        chama_id = self.request.data.get('chama')
+
+        chairperson = Membership.objects.filter(
+            user=self.request.user,
+            chama_id=chama_id,
+            role='Chairperson',
+            status='Active'
+        ).exists()
+
+        if not chairperson:
+            raise PermissionDenied(
+                "Only an active Chairperson can add members to this Chama."
+            )
+
+        serializer.save()
+
+
+from rest_framework import status
+
+
+class ContributionViewSet(viewsets.ReadOnlyModelViewSet):
+    serializer_class = ContributionSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        user_memberships = Membership.objects.filter(
+            user=self.request.user,
+            status='Active'
+        )
+
+        staff_chama_ids = user_memberships.filter(
+            role__in=['Chairperson', 'Treasurer']
+        ).values_list('chama_id', flat=True)
+
+        member_ids = user_memberships.values_list('id', flat=True)
+
+        return Contribution.objects.filter(
+            models.Q(membership__chama_id__in=staff_chama_ids) |
+            models.Q(membership_id__in=member_ids)
+        ).distinct()
+
+
+class ContributionCreateView(generics.CreateAPIView):
+    serializer_class = ContributionSerializer
+    permission_classes = [IsAuthenticated]
+
+    def perform_create(self, serializer):
+        membership = serializer.validated_data['membership']
+
+        authorized = Membership.objects.filter(
+            user=self.request.user,
+            chama=membership.chama,
+            role__in=['Chairperson', 'Treasurer'],
+            status='Active'
+        ).exists()
+
+        if not authorized:
+            raise PermissionDenied(
+                "Only an active Chairperson or Treasurer can record contributions."
+            )
+
+        serializer.save(
+            recorded_by=self.request.user,
+            status='Pending'
+        )
+
+class MemberContributionPaymentView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, pk):
+        contribution = get_object_or_404(
+            Contribution.objects.select_related('membership'),
+            pk=pk
+        )
+
+        # A member can only submit payment details for their own record.
+        if contribution.membership.user_id != request.user.id:
+            raise PermissionDenied(
+                "You can only submit payment details for your own contributions."
+            )
+
+        if contribution.membership.status != 'Active':
+            raise PermissionDenied(
+                "Your membership is not active."
+            )
+
+        if contribution.status not in ['Pending', 'Overdue']:
+            return Response(
+                {"detail": "This contribution cannot receive a payment submission."},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        payment_method = request.data.get('payment_method')
+        transaction_reference = request.data.get(
+            'transaction_reference', ''
+        ).strip()
+
+        allowed_methods = ['M-Pesa', 'Cash', 'Bank', 'Other']
+
+        if payment_method not in allowed_methods:
+            return Response(
+                {"detail": "Please select a valid payment method."},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        if payment_method in ['M-Pesa', 'Bank'] and not transaction_reference:
+            return Response(
+                {"detail": "A transaction reference is required for this payment method."},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        contribution.payment_method = payment_method
+        contribution.transaction_reference = transaction_reference
+        contribution.save(
+            update_fields=['payment_method', 'transaction_reference', 'updated_at']
+        )
+
+        return Response(
+            {
+                "message": "Payment details submitted successfully. Awaiting verification.",
+                "contribution_id": contribution.id,
+                "status": contribution.status,
+                "payment_method": contribution.payment_method,
+                "transaction_reference": contribution.transaction_reference,
+            },
+            status=status.HTTP_200_OK
+        )
+
+
+
+
+class CurrentUserView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        memberships = Membership.objects.filter(
+            user=request.user,
+            status='Active'
+        ).select_related('chama')
+
+        return Response({
+            "username": request.user.username,
+            "memberships": [
+                {
+                    "membership_id": membership.id,
+                    "chama_id": membership.chama.id,
+                    "chama_name": membership.chama.name,
+                    "role": membership.role,
+                }
+                for membership in memberships
+            ]
+        })
+
+
+class LoanViewSet(viewsets.ReadOnlyModelViewSet):
+    serializer_class = LoanSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        memberships = Membership.objects.filter(
+            user=self.request.user,
+            status='Active'
+        )
+
+        staff_chama_ids = memberships.filter(
+            role__in=['Chairperson', 'Treasurer']
+        ).values_list('chama_id', flat=True)
+
+        member_ids = memberships.values_list('id', flat=True)
+
+        return Loan.objects.filter(
+            models.Q(membership__chama_id__in=staff_chama_ids) |
+            models.Q(membership_id__in=member_ids)
+        ).distinct()
+
+
+class LoanCreateView(generics.CreateAPIView):
+    serializer_class = LoanSerializer
+    permission_classes = [IsAuthenticated]
+
+    def perform_create(self, serializer):
+        membership = serializer.validated_data['membership']
+
+        authorized = Membership.objects.filter(
+            id=membership.id,
+            user=self.request.user,
+            role='Member',
+            status='Active'
+        ).exists()
+
+        if not authorized:
+            raise PermissionDenied(
+                "Only an active Member can request a loan for their own account."
+            )
+
+        serializer.save(status='Pending')
+
+
+class LoanReviewView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, pk):
+        loan = get_object_or_404(Loan, pk=pk)
+
+        authorized = Membership.objects.filter(
+            user=request.user,
+            chama=loan.membership.chama,
+            role='Chairperson',
+            status='Active'
+        ).exists()
+
+        if not authorized:
+            raise PermissionDenied(
+                "Only an active Chairperson can review loan requests."
+            )
+
+        if loan.status != 'Pending':
+            return Response(
+                {"detail": "This loan has already been reviewed."},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        decision = request.data.get('decision')
+        reason = request.data.get('approval_reason', '')
+
+        if decision not in ['Approved', 'Rejected']:
+            return Response(
+                {"detail": "Decision must be Approved or Rejected."},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        loan.status = decision
+        loan.approval_reason = reason
+        loan.reviewed_by = request.user
+
+        if decision == 'Approved':
+            loan.approved_at = timezone.now()
+
+        loan.save()
+
+        return Response(LoanSerializer(loan).data)
+
+class AccountViewSet(viewsets.ModelViewSet):
+    serializer_class = AccountSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        # Get the Chamas where the user is an active
+        # Chairperson or Treasurer.
+        memberships = Membership.objects.filter(
+            user=self.request.user,
+            status='Active',
+            role__in=['Chairperson', 'Treasurer']
+        )
+
+        chama_ids = memberships.values_list(
+            'chama_id',
+            flat=True
+        )
+
+        return Account.objects.filter(
+            chama_id__in=chama_ids
+        ).select_related('chama')
+
+    def perform_create(self, serializer):
+        chama = serializer.validated_data['chama']
+
+        # Confirm the user is an authorized financial manager
+        # in the selected Chama.
+        authorized = Membership.objects.filter(
+            user=self.request.user,
+            chama=chama,
+            status='Active',
+            role__in=['Chairperson', 'Treasurer']
+        ).exists()
+
+        if not authorized:
+            raise PermissionDenied(
+                "You are not authorized to create accounts for this Chama."
+            )
+
+        # Initialize the current balance using the opening balance.
+        opening_balance = serializer.validated_data.get(
+            'opening_balance',
+            0
+        )
+
+        serializer.save(
+            current_balance=opening_balance
+        )
+
+    def destroy(self, request, *args, **kwargs):
+        return Response(
+            {
+                "detail": "Accounts cannot be deleted. You can deactivate them instead."
+            },
+            status=status.HTTP_405_METHOD_NOT_ALLOWED
+        )
+
+
+class MemberContributionSubmitView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        contribution_id = request.data.get('contribution_id')
+        payment_method = request.data.get('payment_method')
+        notes = str(request.data.get('notes') or '').strip()
+
+        phone_number = str(
+            request.data.get('phone_number') or ''
+        ).strip().replace(' ', '').replace('+', '')
+
+        if payment_method not in ['Manual', 'M-Pesa']:
+            return Response(
+                {'detail': 'Choose Manual or M-Pesa payment.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        contribution = get_object_or_404(
+            Contribution,
+            id=contribution_id,
+            membership__user=request.user,
+            membership__status='Active',
+            membership__role='Member'
+        )
+
+        if contribution.status not in ['Pending', 'Overdue']:
+            return Response(
+                {'detail': 'This contribution cannot be submitted for payment.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        if payment_method == 'Manual':
+            contribution.payment_method = 'Cash'
+
+            if notes:
+                existing_notes = contribution.notes.strip()
+                contribution.notes = (
+                    f"{existing_notes}\nMember payment submission: {notes}"
+                    if existing_notes else
+                    f"Member payment submission: {notes}"
+                )
+
+            contribution.status = 'Submitted'
+            contribution.save()
+
+            return Response({
+                'message': 'Payment submitted successfully. Awaiting Chairperson approval.',
+                'contribution_id': contribution.id,
+                'status': contribution.status
+            })
+
+        # M-Pesa STK Push validation
+        if not phone_number.isdigit():
+            return Response(
+                {'detail': 'Enter a valid M-Pesa phone number.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        if phone_number.startswith('0') and len(phone_number) == 10:
+            phone_number = '254' + phone_number[1:]
+
+        if phone_number.startswith('7') and len(phone_number) == 9:
+            phone_number = '254' + phone_number
+
+        if len(phone_number) != 12 or not phone_number.startswith('254'):
+            return Response(
+                {'detail': 'Use a valid Kenyan phone number, e.g. 254712345678.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        if not settings.MPESA_CALLBACK_URL:
+            return Response(
+                {'detail': 'M-Pesa callback URL has not been configured.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        if contribution.amount != contribution.amount.to_integral_value():
+            return Response(
+                {'detail': 'M-Pesa payments must be whole Kenya Shillings.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        try:
+            mpesa_response = initiate_stk_push(
+                phone_number=phone_number,
+                amount=contribution.amount,
+                account_reference=f"CHAMAA{contribution.id}",
+                description="ChamaaHub contribution"
+            )
+
+            checkout_request_id = mpesa_response.get('CheckoutRequestID')
+            merchant_request_id = mpesa_response.get('MerchantRequestID')
+
+            if not checkout_request_id:
+                return Response(
+                    {
+                        'detail': mpesa_response.get(
+                            'errorMessage',
+                            'Safaricom did not return a Checkout Request ID.'
+                        )
+                    },
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+
+            contribution.payment_method = 'M-Pesa'
+            contribution.payment_phone_number = phone_number
+            contribution.checkout_request_id = checkout_request_id
+            contribution.merchant_request_id = merchant_request_id or ''
+            contribution.mpesa_result_description = (
+                mpesa_response.get('CustomerMessage', 'STK Push initiated.')
+            )
+
+            if notes:
+                existing_notes = contribution.notes.strip()
+                contribution.notes = (
+                    f"{existing_notes}\nMember payment note: {notes}"
+                    if existing_notes else
+                    f"Member payment note: {notes}"
+                )
+
+            contribution.save()
+
+            return Response({
+                'message': mpesa_response.get(
+                    'CustomerMessage',
+                    'STK Push sent. Check your phone.'
+                ),
+                'contribution_id': contribution.id,
+                'status': contribution.status,
+                'checkout_request_id': checkout_request_id
+            })
+
+        except Exception as error:
+            print("MPESA STK PUSH ERROR:", str(error))
+
+            return Response(
+                {'detail': 'Unable to initiate M-Pesa payment. Please try again.'},
+                status=status.HTTP_502_BAD_GATEWAY
+            )
+

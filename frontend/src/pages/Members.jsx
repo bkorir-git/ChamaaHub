@@ -1,0 +1,469 @@
+
+import { useEffect, useState } from "react";
+import axios from "axios";
+import PageHeader from "../components/PageHeader";
+import { Search, Eye, UserPlus, X } from "lucide-react";
+
+const API_URL = "http://127.0.0.1:8000/api/v1/";
+
+export default function Members() {
+    const [members, setMembers] = useState([]);
+    const [chamaId, setChamaId] = useState(null);
+
+    const [search, setSearch] = useState("");
+    const [filter, setFilter] = useState("All");
+    const [showModal, setShowModal] = useState(false);
+    const [selectedMember, setSelectedMember] = useState(null);
+
+    const [loading, setLoading] = useState(true);
+    const [saving, setSaving] = useState(false);
+    const [error, setError] = useState("");
+    const [success, setSuccess] = useState("");
+
+    const [form, setForm] = useState({
+        full_name: "",
+        username: "",
+        password: "",
+        phone_number: "",
+        email: "",
+        role: "Member",
+    });
+
+    const getHeaders = () => ({
+        Authorization: `Bearer ${localStorage.getItem("access")}`,
+    });
+
+    const fetchMembers = async () => {
+        try {
+            setLoading(true);
+            setError("");
+
+            const response = await axios.get(
+                `${API_URL}members/`,
+                { headers: getHeaders() }
+            );
+
+            const data = response.data.results || response.data;
+
+            setMembers(data.map(member => ({
+                id: member.id,
+                name: member.full_name,
+                phone: member.phone_number,
+                email: member.email,
+                role: member.role,
+                status: member.status,
+            })));
+
+        } catch (err) {
+            setError(
+                err.response?.data?.detail ||
+                "Could not load members. Please log in again."
+            );
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const fetchChama = async () => {
+        try {
+            const response = await axios.get(
+                `${API_URL}chamas/`,
+                { headers: getHeaders() }
+            );
+
+            const data = response.data.results || response.data;
+
+            if (data.length > 0) {
+                setChamaId(data[0].id);
+            }
+        } catch (err) {
+            console.error("Could not load Chama:", err);
+        }
+    };
+
+    useEffect(() => {
+        fetchMembers();
+        fetchChama();
+    }, []);
+
+    const activeCount = members.filter(
+        member => member.status === "Active"
+    ).length;
+
+    const filteredMembers = members.filter(member => {
+        const matchesSearch =
+            (member.name || "").toLowerCase().includes(search.toLowerCase()) ||
+            (member.phone || "").includes(search);
+
+        const matchesFilter =
+            filter === "All" || member.status === filter;
+
+        return matchesSearch && matchesFilter;
+    });
+
+    const openAddModal = () => {
+        setForm({
+            full_name: "",
+            username: "",
+            password: "",
+            phone_number: "",
+            email: "",
+            role: "Member",
+        });
+
+        setError("");
+        setSuccess("");
+        setShowModal(true);
+    };
+
+    const handleSubmit = async (e) => {
+        e.preventDefault();
+
+        if (!chamaId) {
+            setError("No Chama was found for your account.");
+            return;
+        }
+
+        try {
+            setSaving(true);
+            setError("");
+
+            const payload = {
+                ...form,
+                chama: chamaId,
+            };
+
+            await axios.post(
+                `${API_URL}create-account/`,
+                payload,
+                { headers: getHeaders() }
+            );
+
+            setShowModal(false);
+            setSuccess("Member account created successfully!");
+
+            await fetchMembers();
+
+        } catch (err) {
+            const data = err.response?.data;
+
+            if (data?.detail) {
+                setError(data.detail);
+            } else if (data) {
+                setError(
+                    Object.entries(data)
+                        .map(([field, messages]) =>
+                            `${field}: ${Array.isArray(messages) ? messages.join(", ") : messages}`
+                        )
+                        .join(" | ")
+                );
+            } else {
+                setError("Could not connect to the server.");
+            }
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    return (
+        <div>
+            <PageHeader
+                title="Members"
+                description="Manage your Chama members and their roles."
+                action="+ Add Member"
+                onAction={openAddModal}
+            />
+
+            {success && (
+                <div className="alert alert-success">
+                    {success}
+                </div>
+            )}
+
+            {error && !showModal && (
+                <div className="alert alert-danger">
+                    {error}
+                </div>
+            )}
+
+            {/* Statistics */}
+            <div className="row g-3 mb-4">
+                <div className="col-md-4">
+                    <div className="card border-0 shadow-sm p-3">
+                        <small className="text-secondary">
+                            Total Members
+                        </small>
+                        <h3 className="fw-bold mb-0">
+                            {members.length}
+                        </h3>
+                    </div>
+                </div>
+
+                <div className="col-md-4">
+                    <div className="card border-0 shadow-sm p-3">
+                        <small className="text-secondary">
+                            Active Members
+                        </small>
+                        <h3 className="fw-bold text-success mb-0">
+                            {activeCount}
+                        </h3>
+                    </div>
+                </div>
+            </div>
+
+            {/* Member Directory */}
+            <div className="card border-0 shadow-sm p-3">
+                <div className="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-3">
+                    <h5 className="fw-bold mb-0">
+                        Member Directory
+                    </h5>
+
+                    <div className="d-flex gap-2 flex-wrap">
+                        <div className="input-group">
+                            <span className="input-group-text bg-white">
+                                <Search size={17} />
+                            </span>
+
+                            <input
+                                type="text"
+                                className="form-control"
+                                placeholder="Search members..."
+                                value={search}
+                                onChange={e => setSearch(e.target.value)}
+                            />
+                        </div>
+
+                        <select
+                            className="form-select"
+                            value={filter}
+                            onChange={e => setFilter(e.target.value)}
+                        >
+                            <option value="All">All Status</option>
+                            <option value="Active">Active</option>
+                            <option value="Inactive">Inactive</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div className="table-responsive">
+                    <table className="table align-middle">
+                        <thead className="table-light">
+                            <tr>
+                                <th>Member</th>
+                                <th>Phone</th>
+                                <th>Role</th>
+                                <th>Status</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+                            {loading ? (
+                                <tr>
+                                    <td colSpan="5" className="text-center py-4">
+                                        Loading members...
+                                    </td>
+                                </tr>
+                            ) : filteredMembers.length > 0 ? (
+                                filteredMembers.map(member => (
+                                    <tr key={member.id}>
+                                        <td>
+                                            <strong>{member.name}</strong>
+                                            <small className="d-block text-secondary">
+                                                {member.email || "No email provided"}
+                                            </small>
+                                        </td>
+
+                                        <td>{member.phone}</td>
+                                        <td>{member.role}</td>
+
+                                        <td>
+                                            <span className={`badge ${
+                                                member.status === "Active"
+                                                    ? "bg-success-subtle text-success"
+                                                    : "bg-secondary-subtle text-secondary"
+                                            }`}>
+                                                {member.status}
+                                            </span>
+                                        </td>
+
+                                        <td>
+                                            <button
+                                                className="btn btn-sm btn-outline-primary"
+                                                title="View"
+                                                onClick={() => setSelectedMember(member)}
+                                            >
+                                                <Eye size={16} />
+                                            </button>
+                                        </td>
+                                    </tr>
+                                ))
+                            ) : (
+                                <tr>
+                                    <td colSpan="5" className="text-center py-4 text-secondary">
+                                        No members found.
+                                    </td>
+                                </tr>
+                            )}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            {/* Add Member Modal */}
+            {showModal && (
+                <div className="modal-backdrop-custom">
+                    <div className="member-modal">
+                        <div className="d-flex justify-content-between align-items-center mb-4">
+                            <h5 className="fw-bold mb-0">
+                                Create Member Account
+                            </h5>
+
+                            <button
+                                className="btn btn-light btn-sm"
+                                onClick={() => setShowModal(false)}
+                            >
+                                <X size={18} />
+                            </button>
+                        </div>
+
+                        {error && (
+                            <div className="alert alert-danger">
+                                {error}
+                            </div>
+                        )}
+
+                        <form onSubmit={handleSubmit}>
+                            <div className="mb-3">
+                                <label className="form-label">Full Name</label>
+                                <input
+                                    className="form-control"
+                                    value={form.full_name}
+                                    onChange={e => setForm({
+                                        ...form,
+                                        full_name: e.target.value
+                                    })}
+                                    required
+                                />
+                            </div>
+
+                            <div className="mb-3">
+                                <label className="form-label">Username</label>
+                                <input
+                                    className="form-control"
+                                    value={form.username}
+                                    onChange={e => setForm({
+                                        ...form,
+                                        username: e.target.value
+                                    })}
+                                    required
+                                />
+                            </div>
+
+                            <div className="mb-3">
+                                <label className="form-label">Temporary Password</label>
+                                <input
+                                    className="form-control"
+                                    type="password"
+                                    value={form.password}
+                                    onChange={e => setForm({
+                                        ...form,
+                                        password: e.target.value
+                                    })}
+                                    required
+                                />
+                            </div>
+
+                            <div className="mb-3">
+                                <label className="form-label">Phone Number</label>
+                                <input
+                                    className="form-control"
+                                    type="tel"
+                                    value={form.phone_number}
+                                    onChange={e => setForm({
+                                        ...form,
+                                        phone_number: e.target.value
+                                    })}
+                                    required
+                                />
+                            </div>
+
+                            <div className="mb-3">
+                                <label className="form-label">Email Address</label>
+                                <input
+                                    className="form-control"
+                                    type="email"
+                                    value={form.email}
+                                    onChange={e => setForm({
+                                        ...form,
+                                        email: e.target.value
+                                    })}
+                                />
+                            </div>
+
+                            <div className="mb-4">
+                                <label className="form-label">Role</label>
+                                <select
+                                    className="form-select"
+                                    value={form.role}
+                                    onChange={e => setForm({
+                                        ...form,
+                                        role: e.target.value
+                                    })}
+                                >
+                                    <option value="Member">Member</option>
+                                    <option value="Treasurer">Treasurer</option>
+                                    <option value="Secretary">Secretary</option>
+                                    <option value="Chairperson">Chairperson</option>
+                                </select>
+                            </div>
+
+                            <div className="d-flex justify-content-end gap-2">
+                                <button
+                                    type="button"
+                                    className="btn btn-light"
+                                    onClick={() => setShowModal(false)}
+                                >
+                                    Cancel
+                                </button>
+
+                                <button
+                                    type="submit"
+                                    className="btn btn-primary"
+                                    disabled={saving}
+                                >
+                                    <UserPlus size={16} className="me-1" />
+                                    {saving ? "Creating..." : "Create Account"}
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            )}
+
+            {/* View Member */}
+            {selectedMember && (
+                <div className="modal-backdrop-custom">
+                    <div className="member-modal">
+                        <div className="d-flex justify-content-between mb-3">
+                            <h5 className="fw-bold">Member Details</h5>
+
+                            <button
+                                className="btn btn-light btn-sm"
+                                onClick={() => setSelectedMember(null)}
+                            >
+                                <X size={18} />
+                            </button>
+                        </div>
+
+                        <p><strong>Name:</strong> {selectedMember.name}</p>
+                        <p><strong>Phone:</strong> {selectedMember.phone}</p>
+                        <p><strong>Email:</strong> {selectedMember.email || "Not provided"}</p>
+                        <p><strong>Role:</strong> {selectedMember.role}</p>
+                        <p><strong>Status:</strong> {selectedMember.status}</p>
+                    </div>
+                </div>
+            )}
+        </div>
+    );
+}
