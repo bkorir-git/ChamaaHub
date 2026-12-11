@@ -13,9 +13,10 @@ export default function MemberLayout() {
     const [collapsed, setCollapsed] = useState(false);
     const [mobileOpen, setMobileOpen] = useState(false);
     const [chamaName, setChamaName] = useState("Loading Chama...");
+    const [memberName, setMemberName] = useState("Member");
 
     useEffect(() => {
-        const fetchChamaName = async () => {
+        const fetchUserDetails = async () => {
             try {
                 const token = localStorage.getItem("access");
 
@@ -34,25 +35,38 @@ export default function MemberLayout() {
                         item.status === "active"
                 ) || memberships[0];
 
-                const name =
+                const chama =
                     membership?.chama_name ||
                     membership?.chama?.name ||
                     user.chama_name ||
                     user.chama?.name;
 
-                if (name) {
-                    setChamaName(name);
-                } else {
-                    setChamaName("My Chama");
-                }
+                setChamaName(chama || "My Chama");
+
+                const fullName =
+                    user.full_name ||
+                    user.name ||
+                    `${user.first_name || ""} ${user.last_name || ""}`.trim() ||
+                    user.username ||
+                    "Member";
+
+                setMemberName(fullName);
             } catch (error) {
-                console.error("Failed to load Chama name:", error);
+                console.error("Failed to load member details:", error);
                 setChamaName("My Chama");
+                setMemberName("Member");
             }
         };
 
-        fetchChamaName();
+        fetchUserDetails();
     }, []);
+
+    const initials = memberName
+        .split(" ")
+        .filter(Boolean)
+        .slice(0, 2)
+        .map((part) => part.charAt(0).toUpperCase())
+        .join("");
 
     return (
         <div className="app-layout">
@@ -84,8 +98,8 @@ export default function MemberLayout() {
                             <Bell size={19} />
                         </button>
 
-                        <div className="user-avatar">JW</div>
-                        <strong>Jane Wanjiku</strong>
+                        <div className="user-avatar">{initials}</div>
+                        <strong>{memberName}</strong>
                     </div>
                 </header>
 
