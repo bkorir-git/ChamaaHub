@@ -131,28 +131,167 @@ class ContributionViewSet(viewsets.ReadOnlyModelViewSet):
         ).distinct()
 
 
-class ContributionCreateView(generics.CreateAPIView):
-    serializer_class = ContributionSerializer
+
+class ContributionCreateView(APIView):
     permission_classes = [IsAuthenticated]
 
-    def perform_create(self, serializer):
-        membership = serializer.validated_data['membership']
+    def _add_months(self, original_date, months):
+        import calendar
+        from datetime import date
+
+        month_index = original_date.month - 1 + months
+        year = original_date.year + month_index // 12
+        month = month_index % 12 + 1
+
+        day = min(
+            original_date.day,
+            calendar.monthrange(year, month)[1]
+        )
+
+        return date(year, month, day)
+
+    def _calculate_due_date(self, chama):
+        from datetime import timedelta
+        import calendar
+
+        today = timezone.localdate()
+        due_day = chama.contribution_due_day
+        frequency = chama.contribution_frequency
+
+        if frequency == 'Weekly':
+            return today + timedelta(days=7)
+
+        if frequency == 'Monthly':
+            target = today
+
+            if due_day < today.day:
+                target = self._add_months(today, 1)
+
+        elif frequency == 'Quarterly':
+            target = self._add_months(today, 3)
+
+        else:
+            target = self._add_months(today, 12)
+
+        day = min(
+            due_day,
+            calendar.monthrange(target.year, target.month)[1]
+        )
+
+        return target.replace(day=day)
+
+    def post(self, request):
+        chama_id = request.data.get('chama')
+        contribution_type = request.data.get(
+            'contribution_type',
+            'Monthly'
+        )
+
+        if not chama_id:
+            return Response(
+                {'detail': 'Chama is required.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        valid_types = [
+            choice[0]
+            for choice in Contribution.TYPE_CHOICES
+        ]
+
+        if contribution_type not in valid_types:
+            return Response(
+                {'detail': 'Invalid contribution type.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        chama = get_object_or_404(
+            Chama,
+            id=chama_id
+        )
 
         authorized = Membership.objects.filter(
-            user=self.request.user,
-            chama=membership.chama,
-            role__in=['Chairperson', 'Treasurer'],
+            user=request.user,
+            chama=chama,
+            role='Chairperson',
             status='Active'
         ).exists()
 
         if not authorized:
             raise PermissionDenied(
-                "Only an active Chairperson or Treasurer can record contributions."
+                'Only an active Chairperson can create group contributions.'
             )
 
-        serializer.save(
-            recorded_by=self.request.user,
-            status='Pending'
+        memberships = Membership.objects.filter(
+            chama=chama,
+            status='Active'
+        )
+
+        if not memberships.exists():
+            return Response(
+                {'detail': 'This Chama has no active members.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        amount = chama.default_contribution_amount
+        due_date = self._calculate_due_date(chama)
+
+        with transaction.atomic():
+
+            existing_ids = set(
+                Contribution.objects.filter(
+                    membership__in=memberships,
+                    contribution_type=contribution_type,
+                    due_date=due_date
+                ).values_list(
+                    'membership_id',
+                    flat=True
+                )
+            )
+
+            if existing_ids:
+                return Response(
+                    {
+                        'detail': (
+                            'A contribution of this type has already '
+                            'been created for this due date. '
+                            'Duplicate creation is not allowed.'
+                        ),
+                        'due_date': due_date
+                    },
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+
+            contributions = [
+                Contribution(
+                    membership=membership,
+                    contribution_type=contribution_type,
+                    amount=amount,
+                    due_date=due_date,
+                    status='Pending',
+                    recorded_by=request.user
+                )
+                for membership in memberships
+            ]
+
+            created = Contribution.objects.bulk_create(
+                contributions
+            )
+
+        return Response(
+            {
+                'message': 'Group contribution created successfully.',
+                'chama': chama.name,
+                'contribution_type': contribution_type,
+                'amount_per_member': str(amount),
+                'due_date': due_date,
+                'members_assigned': len(created),
+                'total_expected': str(amount * len(created)),
+                'contributions': ContributionSerializer(
+                    created,
+                    many=True
+                ).data
+            },
+            status=status.HTTP_201_CREATED
         )
 
 class MemberContributionPaymentView(APIView):

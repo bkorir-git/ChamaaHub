@@ -129,8 +129,18 @@ export default function Dashboard() {
         contribution => contribution.status === "Paid"
     );
 
-    const pendingContributions = contributions.filter(
-        contribution => contribution.status === "Pending"
+    // Contributions still owed by members
+    // Rejected payments remain outstanding.
+    const outstandingContributions = contributions.filter(
+        contribution =>
+            ["Pending", "Rejected", "Overdue"].includes(
+                contribution.status
+            )
+    );
+
+    // Payments awaiting Chairperson approval
+    const submittedContributions = contributions.filter(
+        contribution => contribution.status === "Submitted"
     );
 
     const monthlyContributions = paidContributions.filter(
@@ -145,7 +155,7 @@ export default function Dashboard() {
         0
     );
 
-    const pendingContributionTotal = pendingContributions.reduce(
+    const pendingContributionTotal = outstandingContributions.reduce(
         (total, contribution) =>
             total + Number(contribution.amount || 0),
         0
@@ -175,7 +185,7 @@ export default function Dashboard() {
         0
     );
 
-    // Recent activity from available records
+    // Recent activity
     const recentActivities = [
         ...contributions.map(item => ({
             id: `contribution-${item.id}`,
@@ -320,12 +330,16 @@ export default function Dashboard() {
                         </span>
 
                         <div>
-                            <strong>Pending Contributions</strong>
-                            <small>Awaiting payment confirmation</small>
+                            <strong>Outstanding Contributions</strong>
+                            <small>
+                                Awaiting payment or requiring repayment
+                            </small>
                         </div>
 
                         <span className="count-badge">
-                            {loading ? "..." : pendingContributions.length}
+                            {loading
+                                ? "..."
+                                : outstandingContributions.length}
                         </span>
                     </div>
 
@@ -348,20 +362,47 @@ export default function Dashboard() {
                         </span>
                     </div>
 
-                    <div className="pending-item">
+                    <div
+                        className="pending-item"
+                        onClick={() => navigate("/contributions")}
+                        role="button"
+                    >
                         <span className="action-icon green">
                             <Wallet size={20} />
                         </span>
 
                         <div>
-                            <strong>Outstanding Contributions</strong>
-                            <small>Pending contribution value</small>
+                            <strong>Outstanding Amount</strong>
+                            <small>
+                                Total unpaid contribution value
+                            </small>
                         </div>
 
                         <span className="count-badge">
                             {loading
                                 ? "..."
                                 : formatCurrency(pendingContributionTotal)}
+                        </span>
+                    </div>
+
+                    <div
+                        className="pending-item"
+                        onClick={() => navigate("/contributions")}
+                        role="button"
+                    >
+                        <span className="action-icon blue">
+                            <AlertCircle size={20} />
+                        </span>
+
+                        <div>
+                            <strong>Awaiting Approval</strong>
+                            <small>Submitted payments to review</small>
+                        </div>
+
+                        <span className="count-badge">
+                            {loading
+                                ? "..."
+                                : submittedContributions.length}
                         </span>
                     </div>
 
@@ -478,7 +519,8 @@ export default function Dashboard() {
                                                     activity.status === "Approved" ||
                                                     activity.status === "Completed"
                                                         ? "bg-success bg-opacity-10 text-success"
-                                                        : activity.status === "Pending"
+                                                        : activity.status === "Pending" ||
+                                                          activity.status === "Submitted"
                                                             ? "bg-warning bg-opacity-10 text-warning"
                                                             : activity.status === "Rejected" ||
                                                               activity.status === "Overdue"

@@ -15,13 +15,18 @@ class ChamaSerializer(serializers.ModelSerializer):
         fields = '__all__'
 
 
+
 class MemberAccountSerializer(serializers.Serializer):
     full_name = serializers.CharField(max_length=150)
     username = serializers.CharField(max_length=150, write_only=True)
     password = serializers.CharField(write_only=True, min_length=8)
     phone_number = serializers.CharField(max_length=20)
     email = serializers.EmailField(required=False, allow_blank=True)
-    chama = serializers.IntegerField()
+
+    chama = serializers.PrimaryKeyRelatedField(
+        queryset=Chama.objects.all()
+    )
+
     role = serializers.ChoiceField(
         choices=Membership.ROLE_CHOICES,
         default='Member'
@@ -29,21 +34,25 @@ class MemberAccountSerializer(serializers.Serializer):
 
     def validate_username(self, value):
         if User.objects.filter(username=value).exists():
-            raise serializers.ValidationError("Username already exists.")
+            raise serializers.ValidationError(
+                "Username already exists."
+            )
         return value
 
     def create(self, validated_data):
         password = validated_data.pop('password')
-        chama_id = validated_data.pop('chama')
+        chama = validated_data.pop('chama')
+
+        username = validated_data.pop('username')
 
         user = User.objects.create_user(
-            username=validated_data.pop('username'),
+            username=username,
             password=password,
             email=validated_data.get('email', '')
         )
 
         membership = Membership.objects.create(
-            chama_id=chama_id,
+            chama=chama,
             user=user,
             **validated_data
         )

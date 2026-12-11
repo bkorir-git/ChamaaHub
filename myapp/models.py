@@ -12,6 +12,28 @@ class Chama(models.Model):
     contact_email = models.EmailField(blank=True, unique=True)
     contact_phone = models.CharField(max_length=20, blank=True, unique=True)
     updated_at = models.DateTimeField(auto_now=True)
+    CONTRIBUTION_FREQUENCY_CHOICES = [
+        ('Weekly', 'Weekly'),
+        ('Monthly', 'Monthly'),
+        ('Quarterly', 'Quarterly'),
+        ('Annually', 'Annually'),
+    ]
+
+    default_contribution_amount = models.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        default=2000
+    )
+
+    contribution_frequency = models.CharField(
+        max_length=20,
+        choices=CONTRIBUTION_FREQUENCY_CHOICES,
+        default='Monthly'
+    )
+
+    contribution_due_day = models.PositiveSmallIntegerField(
+        default=15
+    )
 
     def __str__(self):
         return self.name

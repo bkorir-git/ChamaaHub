@@ -11,7 +11,9 @@ import {
     X,
     CheckCircle,
     XCircle,
-    ShieldCheck
+    ShieldCheck,
+    Users,
+    CalendarDays
 } from "lucide-react";
 
 import PageHeader from "../components/PageHeader";
@@ -21,6 +23,7 @@ const API_URL = "http://127.0.0.1:8000/api/v1/";
 export default function Contributions() {
     const [contributions, setContributions] = useState([]);
     const [members, setMembers] = useState([]);
+    const [chama, setChama] = useState(null);
 
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
@@ -34,11 +37,7 @@ export default function Contributions() {
     const [statusFilter, setStatusFilter] = useState("All");
 
     const [formData, setFormData] = useState({
-        membership: "",
-        contribution_type: "Monthly",
-        amount: "",
-        due_date: "",
-        notes: ""
+        contribution_type: "Monthly"
     });
 
     const token = localStorage.getItem("access");
@@ -47,33 +46,40 @@ export default function Contributions() {
         Authorization: `Bearer ${token}`
     };
 
+    const getList = (data) => {
+        if (Array.isArray(data)) return data;
+        return data?.results || [];
+    };
+
     const fetchData = async () => {
         setLoading(true);
         setError("");
 
         try {
-            const [contributionResponse, memberResponse] =
-                await Promise.all([
-                    axios.get(`${API_URL}contributions/`, { headers }),
-                    axios.get(`${API_URL}members/`, { headers })
-                ]);
+            const [
+                contributionResponse,
+                memberResponse,
+                chamaResponse
+            ] = await Promise.all([
+                axios.get(`${API_URL}contributions/`, { headers }),
+                axios.get(`${API_URL}members/`, { headers }),
+                axios.get(`${API_URL}chamas/`, { headers })
+            ]);
 
-            const contributionData = contributionResponse.data;
-            const memberData = memberResponse.data;
+            setContributions(getList(contributionResponse.data));
+            setMembers(getList(memberResponse.data));
 
-            setContributions(
-                Array.isArray(contributionData)
-                    ? contributionData
-                    : contributionData.results || []
-            );
+            const chamas = getList(chamaResponse.data);
 
-            setMembers(
-                Array.isArray(memberData)
-                    ? memberData
-                    : memberData.results || []
-            );
+            if (chamas.length > 0) {
+                setChama(chamas[0]);
+            } else {
+                setChama(null);
+            }
+
         } catch (err) {
             console.error(err);
+
             setError(
                 err.response?.data?.detail ||
                 "Unable to load contribution records. Please try again."
@@ -87,63 +93,101 @@ export default function Contributions() {
         fetchData();
     }, []);
 
-    const handleChange = (e) => {
-        setFormData({
-            ...formData,
-            [e.target.name]: e.target.value
-        });
+    const activeMembers = members.filter(
+        member =>
+            member.status === "Active" &&
+            (!chama || member.chama === chama.id)
+    );
+
+    const configuredAmount = Number(
+        chama?.default_contribution_amount || 0
+    );
+
+    const expectedGroupTotal =
+        configuredAmount * activeMembers.length;
+
+    const formatAmount = amount =>
+        `KES ${Number(amount || 0).toLocaleString("en-KE", {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
+        })}`;
+
+    const formatDate = date => {
+        if (!date) return "—";
+
+        const value = String(date).split("T")[0];
+        const [year, month, day] = value.split("-").map(Number);
+
+        if (!year || !month || !day) return "—";
+
+        return new Date(year, month - 1, day).toLocaleDateString(
+            "en-KE",
+            {
+                day: "numeric",
+                month: "short",
+                year: "numeric"
+            }
+        );
     };
 
     const handleSubmit = async (e) => {
         e.preventDefault();
+
+        if (!chama?.id) {
+            setError("Unable to identify your Chama.");
+            return;
+        }
+
+        if (activeMembers.length === 0) {
+            setError("There are no active members to assign this contribution to.");
+            return;
+        }
+
+        const confirmed = window.confirm(
+            `Create this contribution for all ${activeMembers.length} active members of ${chama.name}?\n\n` +
+            `Amount per member: ${formatAmount(configuredAmount)}\n` +
+            `Expected group collection: ${formatAmount(expectedGroupTotal)}`
+        );
+
+        if (!confirmed) return;
 
         setSaving(true);
         setError("");
         setSuccess("");
 
         try {
-            await axios.post(
+            const response = await axios.post(
                 `${API_URL}contributions/create/`,
                 {
-                    membership: Number(formData.membership),
-                    contribution_type: formData.contribution_type,
-                    amount: formData.amount,
-                    due_date: formData.due_date,
-                    notes: formData.notes
+                    chama: chama.id,
+                    contribution_type: formData.contribution_type
                 },
                 { headers }
             );
 
-            setSuccess("Contribution recorded successfully!");
-
-            setFormData({
-                membership: "",
-                contribution_type: "Monthly",
-                amount: "",
-                due_date: "",
-                notes: ""
-            });
+            setSuccess(
+                response.data.message ||
+                "Group contribution created successfully."
+            );
 
             setShowForm(false);
 
             await fetchData();
+
         } catch (err) {
             console.error(err);
 
             const responseData = err.response?.data;
 
             setError(
-                typeof responseData === "string"
-                    ? responseData
-                    : responseData?.detail ||
-                    "Failed to record contribution. Check the details and try again."
+                responseData?.detail ||
+                "Failed to create group contribution. Please try again."
             );
         } finally {
             setSaving(false);
         }
     };
 
-    // Review a submitted cash contribution.
     const handleCashReview = async (contributionId, decision) => {
         const action = decision === "Approved" ? "approve" : "reject";
 
@@ -170,6 +214,7 @@ export default function Contributions() {
             );
 
             await fetchData();
+
         } catch (err) {
             console.error(err);
 
@@ -226,22 +271,6 @@ export default function Contributions() {
         return matchesSearch && matchesStatus;
     });
 
-    const formatAmount = amount =>
-        `KES ${Number(amount || 0).toLocaleString("en-KE", {
-            minimumFractionDigits: 2,
-            maximumFractionDigits: 2
-        })}`;
-
-    const formatDate = date => {
-        if (!date) return "—";
-
-        return new Date(date).toLocaleDateString("en-KE", {
-            day: "numeric",
-            month: "short",
-            year: "numeric"
-        });
-    };
-
     const getStatusClass = status => {
         switch (status) {
             case "Paid":
@@ -251,7 +280,6 @@ export default function Contributions() {
             case "Submitted":
                 return "bg-info-subtle text-info-emphasis";
             case "Overdue":
-                return "bg-danger-subtle text-danger";
             case "Rejected":
                 return "bg-danger-subtle text-danger";
             case "Waived":
@@ -265,7 +293,7 @@ export default function Contributions() {
         <div>
             <PageHeader
                 title="Contributions"
-                description="Track member savings and contribution payments."
+                description="Manage group contributions and track individual member payments."
             />
 
             {error && (
@@ -349,6 +377,61 @@ export default function Contributions() {
                 </div>
             </div>
 
+            {/* Group settings overview */}
+
+            {chama && (
+                <div className="card border-0 shadow-sm p-3 mb-4">
+                    <div className="d-flex flex-wrap justify-content-between align-items-center gap-3">
+                        <div>
+                            <h6 className="fw-bold mb-1">
+                                {chama.name}
+                            </h6>
+                            <p className="text-secondary mb-0 small">
+                                Configured group contribution rules
+                            </p>
+                        </div>
+
+                        <div className="d-flex flex-wrap gap-4">
+                            <div>
+                                <small className="text-secondary d-block">
+                                    Contribution per member
+                                </small>
+                                <strong>
+                                    {formatAmount(configuredAmount)}
+                                </strong>
+                            </div>
+
+                            <div>
+                                <small className="text-secondary d-block">
+                                    Frequency
+                                </small>
+                                <strong>
+                                    {chama.contribution_frequency}
+                                </strong>
+                            </div>
+
+                            <div>
+                                <small className="text-secondary d-block">
+                                    Due day
+                                </small>
+                                <strong>
+                                    {chama.contribution_due_day}
+                                </strong>
+                            </div>
+
+                            <div>
+                                <small className="text-secondary d-block">
+                                    Active members
+                                </small>
+                                <strong>
+                                    {activeMembers.length}
+                                </strong>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            )}
+
             {/* Cash approval notice */}
 
             {submittedCashContributions.length > 0 && (
@@ -371,17 +454,17 @@ export default function Contributions() {
                 </div>
             )}
 
-            {/* Record contribution form */}
+            {/* Group contribution form */}
 
             {showForm && (
                 <div className="card border-0 shadow-sm p-4 mb-4">
                     <div className="d-flex justify-content-between align-items-center mb-3">
                         <div>
                             <h5 className="fw-bold mb-1">
-                                Record New Contribution
+                                Create Group Contribution
                             </h5>
                             <p className="text-secondary mb-0">
-                                Create a contribution record for a member.
+                                This contribution will be assigned to every active member.
                             </p>
                         </div>
 
@@ -393,123 +476,129 @@ export default function Contributions() {
                         </button>
                     </div>
 
-                    <form onSubmit={handleSubmit}>
-                        <div className="row g-3">
-                            <div className="col-md-6">
-                                <label className="form-label">
-                                    Select Member
-                                </label>
+                    {chama ? (
+                        <form onSubmit={handleSubmit}>
+                            <div className="row g-3">
 
-                                <select
-                                    name="membership"
-                                    className="form-select"
-                                    value={formData.membership}
-                                    onChange={handleChange}
-                                    required
-                                >
-                                    <option value="">
-                                        Choose a member
-                                    </option>
+                                <div className="col-md-6">
+                                    <label className="form-label">
+                                        Chama
+                                    </label>
+                                    <input
+                                        className="form-control"
+                                        value={chama.name}
+                                        readOnly
+                                    />
+                                </div>
 
-                                    {members.map(member => (
-                                        <option
-                                            key={member.id}
-                                            value={member.id}
-                                        >
-                                            {member.full_name}
+                                <div className="col-md-6">
+                                    <label className="form-label">
+                                        Contribution Category
+                                    </label>
+
+                                    <select
+                                        className="form-select"
+                                        value={formData.contribution_type}
+                                        onChange={e =>
+                                            setFormData({
+                                                ...formData,
+                                                contribution_type: e.target.value
+                                            })
+                                        }
+                                        required
+                                    >
+                                        <option value="Monthly">
+                                            Regular Contribution
                                         </option>
-                                    ))}
-                                </select>
+                                        <option value="Registration">
+                                            Registration Fee
+                                        </option>
+                                        <option value="Special">
+                                            Special Contribution
+                                        </option>
+                                        <option value="Other">
+                                            Other
+                                        </option>
+                                    </select>
+                                </div>
+
+                                <div className="col-md-6">
+                                    <div className="border rounded p-3 h-100">
+                                        <small className="text-secondary">
+                                            Amount per member
+                                        </small>
+                                        <h5 className="fw-bold mb-0">
+                                            {formatAmount(configuredAmount)}
+                                        </h5>
+                                        <small className="text-secondary">
+                                            Set under Settings → Contribution Rules
+                                        </small>
+                                    </div>
+                                </div>
+
+                                <div className="col-md-6">
+                                    <div className="border rounded p-3 h-100">
+                                        <small className="text-secondary">
+                                            Contribution schedule
+                                        </small>
+                                        <h5 className="fw-bold mb-0">
+                                            {chama.contribution_frequency}
+                                        </h5>
+                                        <small className="text-secondary">
+                                            Due day: {chama.contribution_due_day}
+                                        </small>
+                                    </div>
+                                </div>
+
+                                <div className="col-12">
+                                    <div className="alert alert-info mb-0">
+                                        <div className="d-flex gap-3 align-items-center">
+                                            <Users size={24} />
+                                            <div>
+                                                <strong>
+                                                    {activeMembers.length} active members will receive this contribution.
+                                                </strong>
+                                                <div className="small mt-1">
+                                                    Expected group collection:{" "}
+                                                    <strong>
+                                                        {formatAmount(expectedGroupTotal)}
+                                                    </strong>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div className="col-12 d-flex gap-2">
+                                    <button
+                                        type="submit"
+                                        className="btn btn-primary"
+                                        disabled={
+                                            saving ||
+                                            activeMembers.length === 0 ||
+                                            configuredAmount <= 0
+                                        }
+                                    >
+                                        {saving
+                                            ? "Creating group contribution..."
+                                            : "Create for All Members"}
+                                    </button>
+
+                                    <button
+                                        type="button"
+                                        className="btn btn-light"
+                                        onClick={() => setShowForm(false)}
+                                    >
+                                        Cancel
+                                    </button>
+                                </div>
                             </div>
-
-                            <div className="col-md-6">
-                                <label className="form-label">
-                                    Contribution Type
-                                </label>
-
-                                <select
-                                    name="contribution_type"
-                                    className="form-select"
-                                    value={formData.contribution_type}
-                                    onChange={handleChange}
-                                    required
-                                >
-                                    <option value="Monthly">Monthly</option>
-                                    <option value="Registration">Registration</option>
-                                    <option value="Special">Special</option>
-                                    <option value="Other">Other</option>
-                                </select>
-                            </div>
-
-                            <div className="col-md-6">
-                                <label className="form-label">
-                                    Amount (KES)
-                                </label>
-
-                                <input
-                                    type="number"
-                                    name="amount"
-                                    className="form-control"
-                                    placeholder="Enter amount"
-                                    min="0.01"
-                                    step="0.01"
-                                    value={formData.amount}
-                                    onChange={handleChange}
-                                    required
-                                />
-                            </div>
-
-                            <div className="col-md-6">
-                                <label className="form-label">
-                                    Due Date
-                                </label>
-
-                                <input
-                                    type="date"
-                                    name="due_date"
-                                    className="form-control"
-                                    value={formData.due_date}
-                                    onChange={handleChange}
-                                    required
-                                />
-                            </div>
-
-                            <div className="col-12">
-                                <label className="form-label">
-                                    Notes (Optional)
-                                </label>
-
-                                <textarea
-                                    name="notes"
-                                    className="form-control"
-                                    rows="3"
-                                    placeholder="Additional information..."
-                                    value={formData.notes}
-                                    onChange={handleChange}
-                                />
-                            </div>
-
-                            <div className="col-12 d-flex gap-2">
-                                <button
-                                    type="submit"
-                                    className="btn btn-primary"
-                                    disabled={saving}
-                                >
-                                    {saving
-                                        ? "Saving..."
-                                        : "Save Contribution"}
-                                </button>
-
-                                <button
-                                    type="button"
-                                    className="btn btn-light"
-                                    onClick={() => setShowForm(false)}
-                                >
-                                    Cancel
-                                </button>
-                            </div>
+                        </form>
+                    ) : (
+                        <div className="alert alert-warning mb-0">
+                            No Chama was found. Please check your Chama membership.
                         </div>
-                    </form>
+                    )}
                 </div>
             )}
 
@@ -523,7 +612,7 @@ export default function Contributions() {
                                 Contribution Records
                             </h5>
                             <p className="text-secondary mb-0">
-                                View and manage member contribution records.
+                                View and manage individual member payments.
                             </p>
                         </div>
 
@@ -597,7 +686,7 @@ export default function Contributions() {
                             <Wallet size={40} className="text-secondary mb-3" />
                             <h6>No contribution records found</h6>
                             <p className="text-secondary mb-0">
-                                Records will appear here once contributions are created.
+                                Records will appear here once group contributions are created.
                             </p>
                         </div>
                     ) : (
