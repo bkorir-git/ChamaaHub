@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
@@ -51,14 +50,17 @@ export default function Dashboard() {
                 contributionsResponse,
                 loansResponse,
                 accountsResponse,
+                chamasResponse,
             ] = await Promise.all([
                 axios.get(`${API}/auth/me/`, { headers }),
                 axios.get(`${API}/members/`, { headers }),
                 axios.get(`${API}/contributions/`, { headers }),
                 axios.get(`${API}/loans/`, { headers }),
                 axios.get(`${API}/accounts/`, { headers }),
+                axios.get(`${API}/chamas/`, { headers }),
             ]);
 
+            // Get the logged-in user's Chama membership
             const memberships = userResponse.data.memberships || [];
 
             const currentMembership =
@@ -66,8 +68,27 @@ export default function Dashboard() {
                 memberships.find(item => item.role === "Treasurer") ||
                 memberships[0];
 
-            if (currentMembership) {
-                setChamaName(currentMembership.chama_name);
+            // Get Chamas returned by the backend
+            const chamas = getList(chamasResponse.data);
+
+            // Match the user's membership to its Chama
+            const membershipChamaId =
+                currentMembership?.chama ??
+                currentMembership?.chama_id;
+
+            const currentChama =
+                chamas.find(
+                    chama =>
+                        String(chama.id) === String(membershipChamaId)
+                ) || chamas[0];
+
+            const actualChamaName =
+                currentChama?.name ||
+                currentMembership?.chama_name ||
+                currentMembership?.chama?.name;
+
+            if (actualChamaName) {
+                setChamaName(actualChamaName);
             }
 
             setMembers(getList(membersResponse.data));
@@ -132,8 +153,6 @@ export default function Dashboard() {
         contribution => contribution.status === "Paid"
     );
 
-    // Contributions still owed by members
-    // Rejected payments remain outstanding.
     const outstandingContributions = contributions.filter(
         contribution =>
             ["Pending", "Rejected", "Overdue"].includes(
@@ -141,7 +160,6 @@ export default function Dashboard() {
             )
     );
 
-    // Payments awaiting Chairperson approval
     const submittedContributions = contributions.filter(
         contribution => contribution.status === "Submitted"
     );
@@ -340,9 +358,7 @@ export default function Dashboard() {
                         </div>
 
                         <span className="count-badge">
-                            {loading
-                                ? "..."
-                                : outstandingContributions.length}
+                            {loading ? "..." : outstandingContributions.length}
                         </span>
                     </div>
 
@@ -403,9 +419,7 @@ export default function Dashboard() {
                         </div>
 
                         <span className="count-badge">
-                            {loading
-                                ? "..."
-                                : submittedContributions.length}
+                            {loading ? "..." : submittedContributions.length}
                         </span>
                     </div>
 
@@ -502,9 +516,7 @@ export default function Dashboard() {
                                     {recentActivities.map(activity => (
                                         <tr key={activity.id}>
                                             <td>
-                                                <strong>
-                                                    {activity.title}
-                                                </strong>
+                                                <strong>{activity.title}</strong>
                                                 <div className="small text-secondary">
                                                     {activity.description}
                                                 </div>
@@ -517,18 +529,19 @@ export default function Dashboard() {
                                             </td>
 
                                             <td>
-                                                <span className={`badge ${activity.status === "Paid" ||
+                                                <span className={`badge ${
+                                                    activity.status === "Paid" ||
                                                     activity.status === "Approved" ||
                                                     activity.status === "Completed"
-                                                    ? "bg-success bg-opacity-10 text-success"
-                                                    : activity.status === "Pending" ||
-                                                        activity.status === "Submitted"
-                                                        ? "bg-warning bg-opacity-10 text-warning"
-                                                        : activity.status === "Rejected" ||
-                                                            activity.status === "Overdue"
-                                                            ? "bg-danger bg-opacity-10 text-danger"
-                                                            : "bg-secondary bg-opacity-10 text-secondary"
-                                                    }`}>
+                                                        ? "bg-success bg-opacity-10 text-success"
+                                                        : activity.status === "Pending" ||
+                                                          activity.status === "Submitted"
+                                                            ? "bg-warning bg-opacity-10 text-warning"
+                                                            : activity.status === "Rejected" ||
+                                                              activity.status === "Overdue"
+                                                                ? "bg-danger bg-opacity-10 text-danger"
+                                                                : "bg-secondary bg-opacity-10 text-secondary"
+                                                }`}>
                                                     {activity.status}
                                                 </span>
                                             </td>

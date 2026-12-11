@@ -1,5 +1,7 @@
-
+import { useEffect, useState } from "react";
 import { NavLink } from "react-router-dom";
+import axios from "axios";
+
 import {
     LayoutDashboard,
     Users,
@@ -15,6 +17,11 @@ import {
     ChevronsRight,
     X,
 } from "lucide-react";
+
+const API_URL = (
+    import.meta.env.VITE_API_URL ||
+    "https://chamaahub.onrender.com/api/v1"
+).replace(/\/+$/, "");
 
 const menuItems = [
     { name: "Overview", path: "/", icon: LayoutDashboard },
@@ -34,25 +41,101 @@ export default function Sidebar({
     mobileOpen,
     onClose,
 }) {
+    const [chamaName, setChamaName] = useState("Your Chama");
 
     const isCollapsed = collapsed && !mobileOpen;
+
+    useEffect(() => {
+        let isMounted = true;
+
+        const fetchChamaName = async () => {
+            const access = localStorage.getItem("access");
+            const chamaId = localStorage.getItem("chama_id");
+            const membershipId = localStorage.getItem("membership_id");
+
+            if (!access) return;
+
+            try {
+                const headers = {
+                    Authorization: `Bearer ${access}`,
+                };
+
+                const [userResponse, chamasResponse] = await Promise.all([
+                    axios.get(`${API_URL}/auth/me/`, { headers }),
+                    axios.get(`${API_URL}/chamas/`, { headers }),
+                ]);
+
+                const user = userResponse.data;
+                const memberships = user.memberships || [];
+
+                const membership =
+                    memberships.find(
+                        item =>
+                            String(item.membership_id) === String(membershipId)
+                    ) ||
+                    memberships.find(
+                        item =>
+                            String(item.chama_id ?? item.chama) === String(chamaId)
+                    ) ||
+                    memberships.find(item => item.role === "Chairperson") ||
+                    memberships.find(item => item.role === "Treasurer") ||
+                    memberships.find(item => item.role === "Secretary") ||
+                    memberships[0];
+
+                const chamas = Array.isArray(chamasResponse.data)
+                    ? chamasResponse.data
+                    : chamasResponse.data.results || [];
+
+                const currentChama = chamas.find(
+                    chama => String(chama.id) === String(chamaId)
+                );
+
+                const actualName =
+                    currentChama?.name ||
+                    membership?.chama_name ||
+                    membership?.chama?.name ||
+                    "";
+
+                if (isMounted && actualName) {
+                    setChamaName(actualName);
+                }
+            } catch (error) {
+                console.error("SIDEBAR CHAMA NAME ERROR:", error);
+            }
+        };
+
+        fetchChamaName();
+
+        return () => {
+            isMounted = false;
+        };
+    }, []);
+
     return (
         <>
             {mobileOpen && (
-                <div className="sidebar-overlay" onClick={onClose}></div>
+                <div
+                    className="sidebar-overlay"
+                    onClick={onClose}
+                ></div>
             )}
 
             <aside
                 className={`sidebar 
-          ${collapsed ? "collapsed" : ""} 
-          ${mobileOpen ? "mobile-open" : ""}`}
+                    ${collapsed ? "collapsed" : ""} 
+                    ${mobileOpen ? "mobile-open" : ""}`}
             >
                 <div className="sidebar-brand">
-                    <div className="brand-logo">CH</div>
-
-                    {!collapsed && (
-                        <span className="brand-name">ChamaaHub</span>
-                    )}
+                    <img
+                        src="/chamaahub-logo.webp"
+                        alt="ChamaaHub - Save, Contribute, Grow Together"
+                        className="brand-image"
+                        style={{
+                            width: isCollapsed ? "42px" : "190px",
+                            height: "auto",
+                            objectFit: "contain",
+                        }}
+                    />
 
                     <button
                         className="mobile-close"
@@ -67,7 +150,7 @@ export default function Sidebar({
                     {!collapsed && (
                         <>
                             <small>CURRENT CHAMA</small>
-                            <strong>Furaha Investment Club</strong>
+                            <strong>{chamaName}</strong>
                         </>
                     )}
                 </div>

@@ -1,4 +1,3 @@
-
 import { useState } from "react";
 import axios from "axios";
 import { useNavigate } from "react-router-dom";
@@ -122,8 +121,21 @@ export default function Login() {
                 className="card shadow-sm border-0 p-4"
                 style={{ width: "400px" }}
             >
+                <div className="text-center mb-3">
+                    <img
+                        src="/chamaahub-logo.webp"
+                        alt="ChamaaHub Logo"
+                        style={{
+                            width: "190px",
+                            maxWidth: "100%",
+                            height: "auto",
+                            objectFit: "contain"
+                        }}
+                    />
+                </div>
+
                 <h3 className="fw-bold text-center mb-2">
-                    ChamaaHub
+                    Welcome Back
                 </h3>
 
                 <p className="text-secondary text-center mb-4">
