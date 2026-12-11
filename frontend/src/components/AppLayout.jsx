@@ -1,17 +1,68 @@
-
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Outlet } from "react-router-dom";
 import { Menu, Bell, Search } from "lucide-react";
+import axios from "axios";
 import Sidebar from "./Sidebar";
 
+const API_URL = (
+    import.meta.env.VITE_API_URL ||
+    "https://chamaahub.onrender.com/api/v1"
+).replace(/\/+$/, "");
 
 export default function AppLayout() {
     const [collapsed, setCollapsed] = useState(false);
     const [mobileOpen, setMobileOpen] = useState(false);
+    const [chamaName, setChamaName] = useState("Your Chama");
+
+    useEffect(() => {
+        const fetchChamaName = async () => {
+            const access = localStorage.getItem("access");
+            const chamaId = localStorage.getItem("chama_id");
+            const membershipId = localStorage.getItem("membership_id");
+
+            if (!access) return;
+
+            try {
+                const response = await axios.get(`${API_URL}/auth/me/`, {
+                    headers: {
+                        Authorization: `Bearer ${access}`,
+                    },
+                });
+
+                const memberships = response.data.memberships || [];
+
+                const membership =
+                    memberships.find(
+                        item =>
+                            String(item.membership_id) === String(membershipId)
+                    ) ||
+                    memberships.find(
+                        item =>
+                            String(item.chama_id ?? item.chama) === String(chamaId)
+                    ) ||
+                    memberships.find(item => item.role === "Chairperson") ||
+                    memberships.find(item => item.role === "Treasurer") ||
+                    memberships.find(item => item.role === "Secretary") ||
+                    memberships[0];
+
+                const actualName =
+                    membership?.chama_name ||
+                    membership?.chama?.name ||
+                    "";
+
+                if (actualName) {
+                    setChamaName(actualName);
+                }
+            } catch (error) {
+                console.error("APP LAYOUT CHAMA NAME ERROR:", error);
+            }
+        };
+
+        fetchChamaName();
+    }, []);
 
     return (
         <div className="app-layout">
-
             <Sidebar
                 collapsed={collapsed}
                 onToggle={() => setCollapsed(!collapsed)}
@@ -20,7 +71,6 @@ export default function AppLayout() {
             />
 
             <div className={`main-area ${collapsed ? "expanded" : ""}`}>
-
                 <header className="topbar">
                     <div className="topbar-left">
                         <button
@@ -55,7 +105,6 @@ export default function AppLayout() {
                 <main className="page-content">
                     <Outlet />
                 </main>
-
             </div>
         </div>
     );
