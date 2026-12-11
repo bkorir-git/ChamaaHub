@@ -28,7 +28,7 @@ export default function MemberLayout() {
                         </button>
 
                         <div>
-                            <h5>Furaha Investment Club</h5>
+                            <h5>{chamaName}</h5>
                             <small>Member Portal</small>
                         </div>
                     </div>
