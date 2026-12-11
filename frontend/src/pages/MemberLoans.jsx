@@ -15,7 +15,10 @@ import {
 
 import PageHeader from "../components/PageHeader";
 
-const API = "https://chamaahub.onrender.com/api/v1/";
+const API = (
+    import.meta.env.VITE_API_URL ||
+    "https://chamaahub.onrender.com/api/v1"
+).replace(/\/+$/, "");
 
 export default function MemberLoans() {
     const [showModal, setShowModal] = useState(false);
@@ -193,7 +196,7 @@ export default function MemberLoans() {
             setSubmitting(true);
 
             await axios.post(
-                `${API}loans/create/`,
+                `${API}/loans/create/`,
                 {
                     membership: membershipId,
                     amount: amount.toFixed(2),
