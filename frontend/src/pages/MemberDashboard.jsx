@@ -8,14 +8,16 @@ import {
     TrendingUp,
     ArrowDownLeft,
     Bell,
-    Users,
     Clock,
     RefreshCw,
     AlertCircle,
 } from "lucide-react";
 import PageHeader from "../components/PageHeader";
 
-const API = "https://chamaahub.onrender.com/api/v1/";
+const API = (
+    import.meta.env.VITE_API_URL ||
+    "https://chamaahub.onrender.com/api/v1"
+).replace(/\/+$/, "");
 
 export default function MemberDashboard() {
     const [membership, setMembership] = useState(null);
@@ -45,7 +47,11 @@ export default function MemberDashboard() {
             const memberships = userResponse.data.memberships || [];
 
             const memberMembership = memberships.find(
-                (item) => item.role === "Member"
+                (item) =>
+                    item.role?.toLowerCase() === "member" &&
+                    item.status?.toLowerCase() === "active"
+            ) || memberships.find(
+                (item) => item.role?.toLowerCase() === "member"
             );
 
             if (!memberMembership) {
@@ -55,6 +61,11 @@ export default function MemberDashboard() {
             setMembership({
                 ...memberMembership,
                 username: userResponse.data.username,
+                chama_name:
+                    memberMembership.chama_name ||
+                    memberMembership.chama?.name ||
+                    userResponse.data.chama_name ||
+                    userResponse.data.chama?.name,
             });
 
             setContributions(
@@ -133,7 +144,7 @@ export default function MemberDashboard() {
     const recentActivities = [
         ...contributions.map((item) => ({
             id: `contribution-${item.id}`,
-            title: `${item.contribution_type} Contribution`,
+            title: `${item.contribution_type || "General"} Contribution`,
             date: item.payment_date || item.created_at || item.due_date,
             amount: Number(item.amount || 0),
             status: item.status,
@@ -240,7 +251,7 @@ export default function MemberDashboard() {
                                         Your savings journey, all in one place.
                                     </p>
                                     <small>
-                                        {membership?.chama_name} · Active Member
+                                        {membership?.chama_name || "My Chama"} · Active Member
                                     </small>
                                 </div>
 
@@ -417,7 +428,7 @@ export default function MemberDashboard() {
                                         Membership Status
                                     </small>
                                     <h6 className="text-success">
-                                        Active
+                                        {membership?.status || "Active"}
                                     </h6>
                                 </div>
 
@@ -426,7 +437,7 @@ export default function MemberDashboard() {
                                         Membership ID
                                     </small>
                                     <h6>
-                                        #{membership?.membership_id || "—"}
+                                        #{membership?.membership_id || membership?.id || "—"}
                                     </h6>
                                 </div>
                             </div>
@@ -484,7 +495,7 @@ export default function MemberDashboard() {
                         </div>
                     </div>
 
-                    {/* Announcements Placeholder */}
+                    {/* Announcements */}
                     <div className="card border-0 shadow-sm p-3">
                         <div className="d-flex align-items-center gap-2 mb-2">
                             <Bell size={20} className="text-warning" />
