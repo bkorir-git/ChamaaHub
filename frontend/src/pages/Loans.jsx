@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from "react";
 import axios from "axios";
 import {
@@ -11,7 +10,8 @@ import {
 
 import PageHeader from "../components/PageHeader";
 
-const API = "https://chamaahub.onrender.com/api/v1/";
+// API base URL
+const API = "https://chamaahub.onrender.com/api/v1";
 
 export default function Loans() {
     const [loans, setLoans] = useState([]);

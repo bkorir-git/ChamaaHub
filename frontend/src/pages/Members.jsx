@@ -1,10 +1,9 @@
-
 import { useEffect, useState } from "react";
 import axios from "axios";
 import PageHeader from "../components/PageHeader";
 import { Search, Eye, UserPlus, X, RefreshCw } from "lucide-react";
 
-// Uses the Vercel environment variable in production.
+// API base URL
 const API_URL = (
     import.meta.env.VITE_API_URL || "https://chamaahub.onrender.com/api/v1"
 ).replace(/\/+$/, "") + "/";
@@ -36,14 +35,14 @@ export default function Members() {
         Authorization: `Bearer ${localStorage.getItem("access")}`,
     });
 
-    // Fetch members from Django REST API
+    // Fetch members
     const fetchMembers = async () => {
         try {
             setLoading(true);
             setError("");
 
             const response = await axios.get(
-                `${API_URL}/members/`,
+                `${API_URL}members/`,
                 { headers: getHeaders() }
             );
 
@@ -71,11 +70,11 @@ export default function Members() {
         }
     };
 
-    // Fetch the Chama associated with the logged-in user
+    // Fetch Chama associated with logged-in user
     const fetchChama = async () => {
         try {
             const response = await axios.get(
-                `${API_URL}/chamas/`,
+                `${API_URL}chamas/`,
                 { headers: getHeaders() }
             );
 
@@ -158,13 +157,13 @@ export default function Members() {
             );
 
             setShowModal(false);
+
             setSuccess(
                 `${form.full_name} has been added successfully!`
             );
 
             await fetchMembers();
 
-            // Clear success message after a short time.
             setTimeout(() => setSuccess(""), 5000);
 
         } catch (err) {

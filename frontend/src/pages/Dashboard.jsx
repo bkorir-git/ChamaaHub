@@ -16,7 +16,10 @@ import {
     AlertCircle,
 } from "lucide-react";
 
-const API_URL = import.meta.env.VITE_API_URL;
+const API = (
+    import.meta.env.VITE_API_URL ||
+    "https://chamaahub.onrender.com/api/v1"
+).replace(/\/+$/, "");
 
 export default function Dashboard() {
     const navigate = useNavigate();
@@ -515,16 +518,16 @@ export default function Dashboard() {
 
                                             <td>
                                                 <span className={`badge ${activity.status === "Paid" ||
-                                                        activity.status === "Approved" ||
-                                                        activity.status === "Completed"
-                                                        ? "bg-success bg-opacity-10 text-success"
-                                                        : activity.status === "Pending" ||
-                                                            activity.status === "Submitted"
-                                                            ? "bg-warning bg-opacity-10 text-warning"
-                                                            : activity.status === "Rejected" ||
-                                                                activity.status === "Overdue"
-                                                                ? "bg-danger bg-opacity-10 text-danger"
-                                                                : "bg-secondary bg-opacity-10 text-secondary"
+                                                    activity.status === "Approved" ||
+                                                    activity.status === "Completed"
+                                                    ? "bg-success bg-opacity-10 text-success"
+                                                    : activity.status === "Pending" ||
+                                                        activity.status === "Submitted"
+                                                        ? "bg-warning bg-opacity-10 text-warning"
+                                                        : activity.status === "Rejected" ||
+                                                            activity.status === "Overdue"
+                                                            ? "bg-danger bg-opacity-10 text-danger"
+                                                            : "bg-secondary bg-opacity-10 text-secondary"
                                                     }`}>
                                                     {activity.status}
                                                 </span>

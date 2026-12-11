@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from "react";
 import axios from "axios";
 import {
@@ -11,13 +10,16 @@ import {
     RefreshCw,
     Pencil,
     Power,
-    X,
     AlertCircle
 } from "lucide-react";
 
 import PageHeader from "../components/PageHeader";
 
-const API = "https://chamaahub.onrender.com/api/v1";
+// API base URL
+const API = (
+    import.meta.env.VITE_API_URL ||
+    "https://chamaahub.onrender.com/api/v1"
+).replace(/\/+$/, "");
 
 export default function Accounts() {
     const [accounts, setAccounts] = useState([]);
@@ -55,11 +57,12 @@ export default function Accounts() {
             setError("");
 
             const [accountResponse, userResponse] = await Promise.all([
-                axios.get(`${API}accounts/`, { headers }),
-                axios.get(`${API}auth/me/`, { headers })
+                axios.get(`${API}/accounts/`, { headers }),
+                axios.get(`${API}/auth/me/`, { headers })
             ]);
 
             const accountData = accountResponse.data;
+
             setAccounts(
                 Array.isArray(accountData)
                     ? accountData
@@ -84,10 +87,12 @@ export default function Accounts() {
 
         } catch (err) {
             console.error(err);
+
             setError(
                 err.response?.data?.detail ||
                 "Unable to load financial accounts."
             );
+
         } finally {
             setLoading(false);
         }
@@ -156,7 +161,7 @@ export default function Accounts() {
                 delete payload.opening_balance;
 
                 await axios.patch(
-                    `${API}accounts/${editingAccount.id}/`,
+                    `${API}/accounts/${editingAccount.id}/`,
                     payload,
                     { headers }
                 );
@@ -165,7 +170,7 @@ export default function Accounts() {
 
             } else {
                 await axios.post(
-                    `${API}accounts/`,
+                    `${API}/accounts/`,
                     payload,
                     { headers }
                 );
@@ -207,7 +212,7 @@ export default function Accounts() {
             setSuccess("");
 
             await axios.patch(
-                `${API}accounts/${account.id}/`,
+                `${API}/accounts/${account.id}/`,
                 { status: newStatus },
                 { headers }
             );
@@ -217,6 +222,7 @@ export default function Accounts() {
 
         } catch (err) {
             console.error(err);
+
             setError(
                 err.response?.data?.detail ||
                 "Unable to update account status."
@@ -285,9 +291,7 @@ export default function Accounts() {
                 </div>
             )}
 
-            {/* Summary cards */}
             <div className="row g-3 mb-4">
-
                 <div className="col-md-4">
                     <div className="card border-0 shadow-sm p-3 h-100">
                         <div className="d-flex justify-content-between">
@@ -299,7 +303,6 @@ export default function Accounts() {
                                     {formatCurrency(totalBalance)}
                                 </h4>
                             </div>
-
                             <div className="bg-primary bg-opacity-10 text-primary rounded p-3">
                                 <Wallet size={23} />
                             </div>
@@ -318,7 +321,6 @@ export default function Accounts() {
                                     {accounts.length}
                                 </h4>
                             </div>
-
                             <div className="bg-info bg-opacity-10 text-info rounded p-3">
                                 <Building2 size={23} />
                             </div>
@@ -337,23 +339,17 @@ export default function Accounts() {
                                     {activeAccounts}
                                 </h4>
                             </div>
-
                             <div className="bg-success bg-opacity-10 text-success rounded p-3">
                                 <Banknote size={23} />
                             </div>
                         </div>
                     </div>
                 </div>
-
             </div>
 
-            {/* Account records */}
             <div className="card border-0 shadow-sm">
-
                 <div className="card-body">
-
                     <div className="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
-
                         <div>
                             <h5 className="fw-semibold mb-1">
                                 Financial Accounts
@@ -381,17 +377,14 @@ export default function Accounts() {
                                 Add Account
                             </button>
                         </div>
-
                     </div>
 
                     <div className="row g-2 mb-4">
-
                         <div className="col-md-7">
                             <div className="input-group">
                                 <span className="input-group-text bg-white">
                                     <Search size={17} />
                                 </span>
-
                                 <input
                                     type="text"
                                     className="form-control"
@@ -413,7 +406,6 @@ export default function Accounts() {
                                 <option value="Inactive">Inactive</option>
                             </select>
                         </div>
-
                     </div>
 
                     {loading ? (
@@ -425,10 +417,7 @@ export default function Accounts() {
                         </div>
                     ) : filteredAccounts.length === 0 ? (
                         <div className="text-center py-5">
-                            <Wallet
-                                size={42}
-                                className="text-secondary mb-3"
-                            />
+                            <Wallet size={42} className="text-secondary mb-3" />
                             <h6>No accounts found</h6>
                             <p className="text-secondary small">
                                 Add a financial account to get started.
@@ -437,7 +426,6 @@ export default function Accounts() {
                     ) : (
                         <div className="table-responsive">
                             <table className="table align-middle">
-
                                 <thead className="table-light">
                                     <tr>
                                         <th>Account</th>
@@ -452,13 +440,11 @@ export default function Accounts() {
                                 <tbody>
                                     {filteredAccounts.map(account => (
                                         <tr key={account.id}>
-
                                             <td>
                                                 <div className="d-flex align-items-center gap-2">
                                                     <div className="bg-light rounded p-2">
                                                         {getAccountIcon(account.account_type)}
                                                     </div>
-
                                                     <div>
                                                         <div className="fw-semibold">
                                                             {account.account_name}
@@ -471,11 +457,7 @@ export default function Accounts() {
                                             </td>
 
                                             <td>{account.account_type}</td>
-
-                                            <td>
-                                                {account.account_number || "—"}
-                                            </td>
-
+                                            <td>{account.account_number || "—"}</td>
                                             <td className="fw-semibold">
                                                 {formatCurrency(account.current_balance)}
                                             </td>
@@ -494,7 +476,6 @@ export default function Accounts() {
 
                                             <td>
                                                 <div className="d-flex justify-content-end gap-2">
-
                                                     <button
                                                         className="btn btn-sm btn-outline-primary"
                                                         onClick={() => openEditModal(account)}
@@ -514,22 +495,17 @@ export default function Accounts() {
                                                     >
                                                         <Power size={15} />
                                                     </button>
-
                                                 </div>
                                             </td>
-
                                         </tr>
                                     ))}
                                 </tbody>
-
                             </table>
                         </div>
                     )}
-
                 </div>
             </div>
 
-            {/* Add/Edit Account Modal */}
             {showModal && (
                 <div
                     className="modal d-block"
@@ -538,7 +514,6 @@ export default function Accounts() {
                 >
                     <div className="modal-dialog modal-dialog-centered">
                         <div className="modal-content border-0 shadow">
-
                             <div className="modal-header">
                                 <div>
                                     <h5 className="modal-title fw-semibold">
@@ -556,9 +531,7 @@ export default function Accounts() {
                             </div>
 
                             <form onSubmit={handleSubmit}>
-
                                 <div className="modal-body">
-
                                     {error && (
                                         <div className="alert alert-danger">
                                             {error}
@@ -594,7 +567,6 @@ export default function Accounts() {
                                         <label className="form-label">
                                             Account Name
                                         </label>
-
                                         <input
                                             type="text"
                                             name="account_name"
@@ -610,7 +582,6 @@ export default function Accounts() {
                                         <label className="form-label">
                                             Account Type
                                         </label>
-
                                         <select
                                             name="account_type"
                                             className="form-select"
@@ -628,7 +599,6 @@ export default function Accounts() {
                                         <label className="form-label">
                                             Account Number
                                         </label>
-
                                         <input
                                             type="text"
                                             name="account_number"
@@ -644,7 +614,6 @@ export default function Accounts() {
                                             <label className="form-label">
                                                 Opening Balance (KES)
                                             </label>
-
                                             <input
                                                 type="number"
                                                 name="opening_balance"
@@ -661,7 +630,6 @@ export default function Accounts() {
                                         <label className="form-label">
                                             Description
                                         </label>
-
                                         <textarea
                                             name="description"
                                             className="form-control"
@@ -671,7 +639,6 @@ export default function Accounts() {
                                             onChange={handleChange}
                                         />
                                     </div>
-
                                 </div>
 
                                 <div className="modal-footer">
@@ -695,14 +662,11 @@ export default function Accounts() {
                                                 : "Create Account"}
                                     </button>
                                 </div>
-
                             </form>
-
                         </div>
                     </div>
                 </div>
             )}
-
         </div>
     );
 }
