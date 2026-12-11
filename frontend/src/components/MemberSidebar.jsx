@@ -1,5 +1,6 @@
-
+import { useEffect, useState } from "react";
 import { NavLink } from "react-router-dom";
+import axios from "axios";
 import {
     LayoutDashboard,
     Coins,
@@ -9,6 +10,11 @@ import {
     LogOut,
     X,
 } from "lucide-react";
+
+const API = (
+    import.meta.env.VITE_API_URL ||
+    "https://chamaahub.onrender.com/api/v1"
+).replace(/\/+$/, "");
 
 const menuItems = [
     { name: "Member Dashboard", path: "/member/dashboard", icon: LayoutDashboard },
@@ -24,6 +30,44 @@ export default function MemberSidebar({
     mobileOpen,
     onClose,
 }) {
+    const [chamaName, setChamaName] = useState("Loading Chama...");
+
+    useEffect(() => {
+        const fetchChamaName = async () => {
+            try {
+                const token = localStorage.getItem("access");
+
+                const response = await axios.get(`${API}/auth/me/`, {
+                    headers: {
+                        Authorization: `Bearer ${token}`,
+                    },
+                });
+
+                const user = response.data;
+                const memberships = user.memberships || [];
+
+                const membership = memberships.find(
+                    (item) =>
+                        item.status === "Active" ||
+                        item.status === "active"
+                ) || memberships[0];
+
+                const name =
+                    membership?.chama_name ||
+                    membership?.chama?.name ||
+                    user.chama_name ||
+                    user.chama?.name;
+
+                setChamaName(name || "My Chama");
+            } catch (error) {
+                console.error("Failed to load member Chama:", error);
+                setChamaName("My Chama");
+            }
+        };
+
+        fetchChamaName();
+    }, []);
+
     return (
         <>
             {mobileOpen && (
