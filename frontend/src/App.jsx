@@ -21,13 +21,29 @@ import MemberContributions from "./pages/MemberContributions";
 import MemberLoans from "./pages/MemberLoans";
 import MemberTransactions from "./pages/MemberTransactions";
 import MemberProfile from "./pages/MemberProfile";
+import AdminLayout from "./components/AdminLayout";
+import AdminDashboard from "./pages/AdminDashboard";
+import AdminChamas from "./pages/AdminChamas";
+import AdminChairpersons from "./pages/AdminChairpersons";
+import AdminUsers from "./pages/AdminUsers";
 
 export default function App() {
     return (
-             <BrowserRouter>
+        <BrowserRouter>
+            <Route element={
+                <ProtectedRoute allowedRoles={["SystemAdmin"]} />
+
+            }>
+                <Route element={<AdminLayout />}>
+                    <Route path="/admin" element={<AdminDashboard />} />
+                    <Route path="/admin/chamas" element={<AdminChamas />} />
+                    <Route path="/admin/chairpersons" element={<AdminChairpersons />} />
+                    <Route path="/admin/users" element={<AdminUsers />} />
+                </Route>
+            </Route>
             <Routes>
                 <Route path="/login" element={<Login />} />
-                
+
                 <Route element={
                     <ProtectedRoute allowedRoles={[
                         "Chairperson",

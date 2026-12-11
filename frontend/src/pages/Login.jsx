@@ -3,7 +3,7 @@ import { useState } from "react";
 import axios from "axios";
 import { useNavigate } from "react-router-dom";
 
-const API_URL = import.meta.env.VITE_API_URL;
+const API_URL = "https://chamaahub.onrender.com/api/v1";
 
 export default function Login() {
     const [username, setUsername] = useState("");
@@ -25,8 +25,11 @@ export default function Login() {
                 { username, password }
             );
 
-            const access = response.data.access;
-            const refresh = response.data.refresh;
+            const { access, refresh } = response.data;
+
+            if (!access || !refresh) {
+                throw new Error("Authentication tokens were not returned.");
+            }
 
             localStorage.setItem("access", access);
             localStorage.setItem("refresh", refresh);
@@ -40,7 +43,20 @@ export default function Login() {
                 }
             );
 
-            const memberships = userResponse.data.memberships || [];
+            const user = userResponse.data;
+
+            // System Administrator login
+            if (user.is_superuser === true) {
+                localStorage.setItem("role", "SystemAdmin");
+                localStorage.removeItem("chama_id");
+                localStorage.removeItem("membership_id");
+
+                navigate("/admin");
+                return;
+            }
+
+            // Existing Chama user login
+            const memberships = user.memberships || [];
 
             if (memberships.length === 0) {
                 localStorage.clear();
@@ -85,9 +101,12 @@ export default function Login() {
 
             if (err.response?.status === 401) {
                 setError("Invalid username or password. Please try again.");
+            } else if (err.response?.status === 403) {
+                setError("You do not have permission to access this account.");
             } else {
                 setError(
                     err.response?.data?.detail ||
+                    err.message ||
                     "Unable to log in. Please try again later."
                 );
             }

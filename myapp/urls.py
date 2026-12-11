@@ -1,7 +1,7 @@
-
 from django.urls import path, include
 from rest_framework.routers import DefaultRouter
 
+from .serializers import AdminUserListView
 from .views import (
     CurrentUserView,
     MembershipViewSet,
@@ -16,6 +16,8 @@ from .views import (
     MemberContributionPaymentView,
     MemberContributionSubmitView,
     CashContributionReviewView,
+    AdminChamaCreateView,
+    AdminChairpersonCreateView,
 )
 
 router = DefaultRouter()
@@ -27,6 +29,23 @@ router.register('loans', LoanViewSet, basename='loans')
 router.register('accounts', AccountViewSet, basename='accounts')
 
 urlpatterns = [
+
+    path(
+        'admin/users/',
+        AdminUserListView.as_view(),
+        name='admin-users',
+    ),
+
+    path(
+        'admin/chamas/',
+        AdminChamaCreateView.as_view(),
+        name='admin-create-chama'
+    ),
+    path(
+        'admin/chairpersons/',
+        AdminChairpersonCreateView.as_view(),
+        name='admin-create-chairperson'
+    ),
     path(
         'contributions/submit/',
         MemberContributionSubmitView.as_view(),

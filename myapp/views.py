@@ -17,7 +17,9 @@ from .serializers import (
     MemberAccountSerializer,
     ContributionSerializer,
     LoanSerializer,
-    AccountSerializer
+    AccountSerializer,
+    AdminChamaCreateSerializer,
+    AdminChairpersonCreateSerializer, AdminChairpersonListSerializer,
 )
 
 
@@ -83,25 +85,87 @@ class ChamaViewSet(viewsets.ModelViewSet):
         instance.delete()
 
 
+
+class AdminChamaCreateView(generics.ListCreateAPIView):
+    serializer_class = AdminChamaCreateSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        if not self.request.user.is_superuser:
+            raise PermissionDenied(
+                "Only a System Administrator can view all Chamas."
+            )
+
+        return Chama.objects.all().order_by('-date_created')
+
+    def create(self, request, *args, **kwargs):
+        if not request.user.is_superuser:
+            raise PermissionDenied(
+                "Only a System Administrator can create a Chama."
+            )
+
+        return super().create(request, *args, **kwargs)
+
+
+
+
+class AdminChairpersonCreateView(generics.ListCreateAPIView):
+    serializer_class = AdminChairpersonCreateSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        if not self.request.user.is_superuser:
+            raise PermissionDenied(
+                "Only a System Administrator can view Chairpersons."
+            )
+
+        return Membership.objects.filter(
+            role='Chairperson'
+        ).select_related('user', 'chama').order_by('-date_joined')
+
+    def get_serializer_class(self):
+        if self.request.method == 'GET':
+            return AdminChairpersonListSerializer
+
+        return AdminChairpersonCreateSerializer
+
+    def create(self, request, *args, **kwargs):
+        if not request.user.is_superuser:
+            raise PermissionDenied(
+                "Only a System Administrator can create Chairperson accounts."
+            )
+
+        return super().create(request, *args, **kwargs)
+
+
 class MemberAccountCreateView(generics.CreateAPIView):
     queryset = Membership.objects.all()
     serializer_class = MemberAccountSerializer
     permission_classes = [IsAuthenticated]
 
     def perform_create(self, serializer):
-        chama_id = self.request.data.get('chama')
+        chama = serializer.validated_data['chama']
+        role = serializer.validated_data.get('role', 'Member')
 
-        chairperson = Membership.objects.filter(
-            user=self.request.user,
-            chama_id=chama_id,
-            role='Chairperson',
-            status='Active'
-        ).exists()
+        # Only a system administrator can create another Chairperson.
+        if role == 'Chairperson':
+            if not self.request.user.is_staff:
+                raise PermissionDenied(
+                    "Only a system administrator can create a Chairperson."
+                )
 
-        if not chairperson:
-            raise PermissionDenied(
-                "Only an active Chairperson can add members to this Chama."
-            )
+        else:
+            chairperson = Membership.objects.filter(
+                user=self.request.user,
+                chama=chama,
+                role='Chairperson',
+                status='Active'
+            ).exists()
+
+            if not chairperson:
+                raise PermissionDenied(
+                    "Only an active Chairperson can add users to this Chama."
+                )
 
         serializer.save()
 
@@ -129,7 +193,6 @@ class ContributionViewSet(viewsets.ReadOnlyModelViewSet):
             models.Q(membership__chama_id__in=staff_chama_ids) |
             models.Q(membership_id__in=member_ids)
         ).distinct()
-
 
 
 class ContributionCreateView(APIView):
@@ -294,6 +357,7 @@ class ContributionCreateView(APIView):
             status=status.HTTP_201_CREATED
         )
 
+
 class MemberContributionPaymentView(APIView):
     permission_classes = [IsAuthenticated]
 
@@ -357,8 +421,6 @@ class MemberContributionPaymentView(APIView):
         )
 
 
-
-
 class CurrentUserView(APIView):
     permission_classes = [IsAuthenticated]
 
@@ -370,6 +432,7 @@ class CurrentUserView(APIView):
 
         return Response({
             "username": request.user.username,
+            "is_superuser": request.user.is_superuser,
             "memberships": [
                 {
                     "membership_id": membership.id,
@@ -469,6 +532,7 @@ class LoanReviewView(APIView):
         loan.save()
 
         return Response(LoanSerializer(loan).data)
+
 
 class AccountViewSet(viewsets.ModelViewSet):
     serializer_class = AccountSerializer
