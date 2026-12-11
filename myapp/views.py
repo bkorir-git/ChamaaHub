@@ -9,6 +9,7 @@ from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.exceptions import PermissionDenied
 from .mpesa import initiate_stk_push
+from .serializers import AdminUserListSerializer
 
 from .models import Membership, Chama, Contribution, Loan, Account
 from .serializers import (
@@ -85,7 +86,6 @@ class ChamaViewSet(viewsets.ModelViewSet):
         instance.delete()
 
 
-
 class AdminChamaCreateView(generics.ListCreateAPIView):
     serializer_class = AdminChamaCreateSerializer
     permission_classes = [IsAuthenticated]
@@ -105,8 +105,6 @@ class AdminChamaCreateView(generics.ListCreateAPIView):
             )
 
         return super().create(request, *args, **kwargs)
-
-
 
 
 class AdminChairpersonCreateView(generics.ListCreateAPIView):
@@ -821,3 +819,14 @@ class CashContributionReviewView(APIView):
             'status': contribution.status,
             'payment_date': contribution.payment_date
         })
+class AdminUserListView(generics.ListAPIView):
+    serializer_class = AdminUserListSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        if not self.request.user.is_superuser:
+            raise PermissionDenied(
+                "Only a System Administrator can view all users."
+            )
+
+        return User.objects.all().order_by('-date_joined')
