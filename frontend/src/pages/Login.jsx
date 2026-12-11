@@ -3,6 +3,8 @@ import { useState } from "react";
 import axios from "axios";
 import { useNavigate } from "react-router-dom";
 
+const API_URL = import.meta.env.VITE_API_URL;
+
 export default function Login() {
     const [username, setUsername] = useState("");
     const [password, setPassword] = useState("");
@@ -19,7 +21,7 @@ export default function Login() {
 
         try {
             const response = await axios.post(
-                "http://127.0.0.1:8000/api/v1/auth/login/",
+                `${API_URL}/auth/login/`,
                 { username, password }
             );
 
@@ -30,7 +32,7 @@ export default function Login() {
             localStorage.setItem("refresh", refresh);
 
             const userResponse = await axios.get(
-                "http://127.0.0.1:8000/api/v1/auth/me/",
+                `${API_URL}/auth/me/`,
                 {
                     headers: {
                         Authorization: `Bearer ${access}`
@@ -42,16 +44,12 @@ export default function Login() {
 
             if (memberships.length === 0) {
                 localStorage.clear();
-
                 setError(
                     "Your account is not linked to an active Chama membership."
                 );
-
                 return;
             }
 
-            // Prefer a Chairperson or Treasurer membership
-            // when a user belongs to multiple Chamas.
             const membership =
                 memberships.find(item => item.role === "Chairperson") ||
                 memberships.find(item => item.role === "Treasurer") ||
