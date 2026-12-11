@@ -43,7 +43,7 @@ export default function Members() {
             setError("");
 
             const response = await axios.get(
-                `${API_URL}members/`,
+                `${API_URL}/members/`,
                 { headers: getHeaders() }
             );
 
@@ -75,7 +75,7 @@ export default function Members() {
     const fetchChama = async () => {
         try {
             const response = await axios.get(
-                `${API_URL}chamas/`,
+                `${API_URL}/chamas/`,
                 { headers: getHeaders() }
             );
 

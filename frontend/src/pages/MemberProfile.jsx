@@ -42,7 +42,7 @@ export default function MemberProfile() {
 
             // Get the logged-in user's account and membership information.
             const userResponse = await axios.get(
-                `${API}auth/me/`,
+                `${API}/auth/me/`,
                 { headers }
             );
 
@@ -60,7 +60,7 @@ export default function MemberProfile() {
 
             // Retrieve membership details using the actual membership ID.
             const membersResponse = await axios.get(
-                `${API}members/`,
+                `${API}/members/`,
                 { headers }
             );
 

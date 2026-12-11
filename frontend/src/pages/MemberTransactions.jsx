@@ -45,10 +45,10 @@ export default function MemberTransactions() {
 
             const [contributionResponse, loanResponse] =
                 await Promise.all([
-                    axios.get(`${API}contributions/`, {
+                    axios.get(`${API}/contributions/`, {
                         headers: getHeaders()
                     }),
-                    axios.get(`${API}loans/`, {
+                    axios.get(`${API}/loans/`, {
                         headers: getHeaders()
                     })
                 ]);

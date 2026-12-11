@@ -37,9 +37,9 @@ export default function MemberDashboard() {
 
             const [userResponse, contributionResponse, loanResponse] =
                 await Promise.all([
-                    axios.get(`${API}auth/me/`, config),
-                    axios.get(`${API}contributions/`, config),
-                    axios.get(`${API}loans/`, config),
+                    axios.get(`${API}/auth/me/`, config),
+                    axios.get(`${API}/contributions/`, config),
+                    axios.get(`${API}/loans/`, config),
                 ]);
 
             const memberships = userResponse.data.memberships || [];

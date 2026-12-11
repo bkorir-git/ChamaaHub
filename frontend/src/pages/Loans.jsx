@@ -37,7 +37,7 @@ export default function Loans() {
             setError("");
 
             const response = await axios.get(
-                `${API}loans/`,
+                `${API}/loans/`,
                 { headers }
             );
 

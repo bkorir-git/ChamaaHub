@@ -1,7 +1,6 @@
 from django.urls import path, include
 from rest_framework.routers import DefaultRouter
 
-from .serializers import AdminUserListView
 from .views import (
     CurrentUserView,
     MembershipViewSet,

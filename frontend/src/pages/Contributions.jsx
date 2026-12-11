@@ -61,9 +61,9 @@ export default function Contributions() {
                 memberResponse,
                 chamaResponse
             ] = await Promise.all([
-                axios.get(`${API_URL}contributions/`, { headers }),
-                axios.get(`${API_URL}members/`, { headers }),
-                axios.get(`${API_URL}chamas/`, { headers })
+                axios.get(`${API_URL}/contributions/`, { headers }),
+                axios.get(`${API_URL}/members/`, { headers }),
+                axios.get(`${API_URL}/chamas/`, { headers })
             ]);
 
             setContributions(getList(contributionResponse.data));

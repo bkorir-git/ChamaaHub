@@ -54,7 +54,7 @@ export default function MemberLoans() {
             setError("");
 
             const userResponse = await axios.get(
-                `${API}auth/me/`,
+                `${API}/auth/me/`,
                 { headers: getHeaders() }
             );
 
@@ -73,7 +73,7 @@ export default function MemberLoans() {
             setMembershipId(memberMembership.membership_id);
 
             const loanResponse = await axios.get(
-                `${API}loans/`,
+                `${API}/loans/`,
                 { headers: getHeaders() }
             );
 

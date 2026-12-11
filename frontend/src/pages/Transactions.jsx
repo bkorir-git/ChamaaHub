@@ -37,8 +37,8 @@ export default function Transactions() {
             };
 
             const [contributionResponse, loanResponse] = await Promise.all([
-                axios.get(`${API}contributions/`, config),
-                axios.get(`${API}loans/`, config),
+                axios.get(`${API}/contributions/`, config),
+                axios.get(`${API}/loans/`, config),
             ]);
 
             const contributionData = Array.isArray(contributionResponse.data)

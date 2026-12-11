@@ -33,8 +33,8 @@ export default function Reports() {
             };
 
             const [contributionResponse, loanResponse] = await Promise.all([
-                axios.get(`${API}contributions/`, config),
-                axios.get(`${API}loans/`, config),
+                axios.get(`${API}/contributions/`, config),
+                axios.get(`${API}/loans/`, config),
             ]);
 
             setContributions(

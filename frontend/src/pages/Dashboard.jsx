@@ -49,11 +49,11 @@ export default function Dashboard() {
                 loansResponse,
                 accountsResponse,
             ] = await Promise.all([
-                axios.get(`${API}auth/me/`, { headers }),
-                axios.get(`${API}members/`, { headers }),
-                axios.get(`${API}contributions/`, { headers }),
-                axios.get(`${API}loans/`, { headers }),
-                axios.get(`${API}accounts/`, { headers }),
+                axios.get(`${API}/auth/me/`, { headers }),
+                axios.get(`${API}/members/`, { headers }),
+                axios.get(`${API}/contributions/`, { headers }),
+                axios.get(`${API}/loans/`, { headers }),
+                axios.get(`${API}/accounts/`, { headers }),
             ]);
 
             const memberships = userResponse.data.memberships || [];
@@ -514,19 +514,18 @@ export default function Dashboard() {
                                             </td>
 
                                             <td>
-                                                <span className={`badge ${
-                                                    activity.status === "Paid" ||
-                                                    activity.status === "Approved" ||
-                                                    activity.status === "Completed"
+                                                <span className={`badge ${activity.status === "Paid" ||
+                                                        activity.status === "Approved" ||
+                                                        activity.status === "Completed"
                                                         ? "bg-success bg-opacity-10 text-success"
                                                         : activity.status === "Pending" ||
-                                                          activity.status === "Submitted"
+                                                            activity.status === "Submitted"
                                                             ? "bg-warning bg-opacity-10 text-warning"
                                                             : activity.status === "Rejected" ||
-                                                              activity.status === "Overdue"
+                                                                activity.status === "Overdue"
                                                                 ? "bg-danger bg-opacity-10 text-danger"
                                                                 : "bg-secondary bg-opacity-10 text-secondary"
-                                                }`}>
+                                                    }`}>
                                                     {activity.status}
                                                 </span>
                                             </td>
