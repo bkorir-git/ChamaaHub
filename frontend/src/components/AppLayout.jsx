@@ -31,7 +31,7 @@ export default function AppLayout() {
                         </button>
 
                         <div>
-                            <h5>Furaha Investment Club</h5>
+                            <h5>{chamaName}</h5>
                             <small>
                                 Community savings and investment group
                             </small>
