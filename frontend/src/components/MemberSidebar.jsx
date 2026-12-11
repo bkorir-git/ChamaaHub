@@ -76,8 +76,21 @@ export default function MemberSidebar({
 
             <aside className={`sidebar ${collapsed ? "collapsed" : ""} ${mobileOpen ? "mobile-open" : ""}`}>
                 <div className="sidebar-brand">
-                    <div className="brand-logo">CH</div>
-                    {!collapsed && <span className="brand-name">ChamaaHub</span>}
+                    <img
+                        src="/chamaahub-logo.webp"
+                        alt="ChamaaHub"
+                        className="brand-logo"
+                        style={{
+                            width: "38px",
+                            height: "38px",
+                            objectFit: "contain",
+                            flexShrink: 0,
+                        }}
+                    />
+
+                    {!collapsed && (
+                        <span className="brand-name">ChamaaHub</span>
+                    )}
 
                     <button className="mobile-close" onClick={onClose}>
                         <X size={20} />
@@ -94,7 +107,9 @@ export default function MemberSidebar({
                 </div>
 
                 <nav className="sidebar-menu">
-                    {!collapsed && <small className="menu-label">MEMBER MENU</small>}
+                    {!collapsed && (
+                        <small className="menu-label">MEMBER MENU</small>
+                    )}
 
                     {menuItems.map(item => {
                         const Icon = item.icon;
