@@ -285,3 +285,81 @@ class Account(models.Model):
 
     def __str__(self):
         return f"{self.account_name} - {self.chama.name}"
+
+class RotationCycle(models.Model):
+    STATUS_CHOICES = [
+        ('Scheduled', 'Scheduled'),
+        ('Collecting', 'Collecting'),
+        ('Ready for Payout', 'Ready for Payout'),
+        ('Paid Out', 'Paid Out'),
+        ('Cancelled', 'Cancelled'),
+    ]
+
+    chama = models.ForeignKey(
+        Chama,
+        on_delete=models.CASCADE,
+        related_name='rotation_cycles'
+    )
+
+    recipient = models.ForeignKey(
+        Membership,
+        on_delete=models.PROTECT,
+        related_name='rotation_cycles'
+    )
+
+    month = models.PositiveSmallIntegerField()
+    year = models.PositiveSmallIntegerField()
+
+    contribution_amount = models.DecimalField(
+        max_digits=12,
+        decimal_places=2
+    )
+
+    expected_total = models.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        default=0
+    )
+
+    actual_total = models.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        default=0
+    )
+
+    status = models.CharField(
+        max_length=20,
+        choices=STATUS_CHOICES,
+        default='Scheduled'
+    )
+
+    payout_date = models.DateTimeField(
+        null=True,
+        blank=True
+    )
+
+    payout_reference = models.CharField(
+        max_length=100,
+        blank=True
+    )
+
+    notes = models.TextField(blank=True)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['year', 'month']
+        constraints = [
+            models.UniqueConstraint(
+                fields=['chama', 'month', 'year'],
+                name='unique_chama_rotation_month'
+            )
+        ]
+
+    def __str__(self):
+        return (
+            f"{self.chama.name} - "
+            f"{self.month}/{self.year} - "
+            f"{self.recipient.full_name}"
+        )

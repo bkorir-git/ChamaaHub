@@ -1,3 +1,4 @@
+
 from django.urls import path, include
 from rest_framework.routers import DefaultRouter
 
@@ -14,6 +15,7 @@ from .views import (
     AccountViewSet,
     MemberContributionPaymentView,
     MemberContributionSubmitView,
+    CashContributionReviewView,
 )
 
 router = DefaultRouter()
@@ -25,13 +27,26 @@ router.register('loans', LoanViewSet, basename='loans')
 router.register('accounts', AccountViewSet, basename='accounts')
 
 urlpatterns = [
-path(
-    'contributions/submit/', MemberContributionSubmitView.as_view(), name='member-contribution-submit'
-),
     path(
-        'contributions/<int:pk>/submit-payment/', MemberContributionPaymentView.as_view(),
-        name='submit-member-payment'),
-    path('contributions/create/', ContributionCreateView.as_view(), name='create-contribution'),
+        'contributions/submit/',
+        MemberContributionSubmitView.as_view(),
+        name='member-contribution-submit'
+    ),
+    path(
+        'contributions/<int:pk>/submit-payment/',
+        MemberContributionPaymentView.as_view(),
+        name='submit-member-payment'
+    ),
+    path(
+        'contributions/<int:pk>/cash-review/',
+        CashContributionReviewView.as_view(),
+        name='review-cash-contribution'
+    ),
+    path(
+        'contributions/create/',
+        ContributionCreateView.as_view(),
+        name='create-contribution'
+    ),
 
     path('loans/create/', LoanCreateView.as_view(), name='create-loan'),
     path('loans/<int:pk>/review/', LoanReviewView.as_view(), name='review-loan'),

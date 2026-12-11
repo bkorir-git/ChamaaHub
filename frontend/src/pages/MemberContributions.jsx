@@ -16,7 +16,12 @@ import {
 
 import PageHeader from "../components/PageHeader";
 
-const API_URL = "http://127.0.0.1:8000/api/v1/contributions/";
+const API_BASE_URL = (
+    import.meta.env.VITE_API_URL ||
+    "http://127.0.0.1:8000/api/v1"
+).replace(/\/$/, "");
+
+const API_URL = `${API_BASE_URL}/contributions/`;
 
 export default function MemberContributions() {
     const [contributions, setContributions] = useState([]);
@@ -33,7 +38,7 @@ export default function MemberContributions() {
     const [formData, setFormData] = useState({
         contribution_id: "",
         payment_method: "Manual",
-        transaction_reference: "",
+        phone_number: "",
         notes: ""
     });
 
@@ -43,6 +48,7 @@ export default function MemberContributions() {
         Authorization: `Bearer ${token}`
     };
 
+    // Fetch member contributions
     const fetchContributions = async () => {
         if (!token) {
             setError("Your session has expired. Please log in again.");
@@ -61,6 +67,7 @@ export default function MemberContributions() {
             setContributions(
                 Array.isArray(data) ? data : data.results || []
             );
+
         } catch (err) {
             console.error("Contribution error:", err);
 
@@ -68,6 +75,7 @@ export default function MemberContributions() {
                 err.response?.data?.detail ||
                 "Unable to load your contributions. Please try again."
             );
+
         } finally {
             setLoading(false);
         }
@@ -77,12 +85,14 @@ export default function MemberContributions() {
         fetchContributions();
     }, []);
 
+    // Format currency
     const formatAmount = (amount) =>
         Number(amount || 0).toLocaleString("en-KE", {
             minimumFractionDigits: 2,
             maximumFractionDigits: 2
         });
 
+    // Format dates
     const formatDate = (date) => {
         if (!date) return "—";
 
@@ -95,10 +105,12 @@ export default function MemberContributions() {
         });
     };
 
+    // Outstanding contributions
     const unpaidContributions = contributions.filter(
         (item) => ["Pending", "Overdue"].includes(item.status)
     );
 
+    // Summary calculations
     const totalPaid = contributions
         .filter((item) => item.status === "Paid")
         .reduce((total, item) => total + Number(item.amount), 0);
@@ -115,6 +127,7 @@ export default function MemberContributions() {
         .filter((item) => item.status === "Submitted")
         .reduce((total, item) => total + Number(item.amount), 0);
 
+    // Search and filter
     const filteredContributions = contributions.filter((item) => {
         const searchText = [
             item.contribution_type,
@@ -136,6 +149,7 @@ export default function MemberContributions() {
         return matchesSearch && matchesStatus;
     });
 
+    // Status badges
     const getStatusBadge = (status) => {
         const styles = {
             Paid: "bg-success-subtle text-success",
@@ -157,6 +171,7 @@ export default function MemberContributions() {
         );
     };
 
+    // Handle form input changes
     const handleFormChange = (e) => {
         const { name, value } = e.target;
 
@@ -166,6 +181,7 @@ export default function MemberContributions() {
         }));
     };
 
+    // Open payment modal
     const openModal = () => {
         setSubmitError("");
         setSuccessMessage("");
@@ -173,13 +189,14 @@ export default function MemberContributions() {
         setFormData({
             contribution_id: "",
             payment_method: "Manual",
-            transaction_reference: "",
+            phone_number: "",
             notes: ""
         });
 
         setShowModal(true);
     };
 
+    // Submit payment / initiate STK Push
     const handleSubmit = async (e) => {
         e.preventDefault();
 
@@ -193,21 +210,23 @@ export default function MemberContributions() {
 
         if (
             formData.payment_method === "M-Pesa" &&
-            !formData.transaction_reference.trim()
+            !formData.phone_number.trim()
         ) {
-            setSubmitError("Enter your M-Pesa transaction reference.");
+            setSubmitError(
+                "Enter the phone number that should receive the M-Pesa prompt."
+            );
             return;
         }
 
         try {
             setSubmitting(true);
 
-            await axios.post(
+            const response = await axios.post(
                 `${API_URL}submit/`,
                 {
                     contribution_id: Number(formData.contribution_id),
                     payment_method: formData.payment_method,
-                    transaction_reference: formData.transaction_reference,
+                    phone_number: formData.phone_number,
                     notes: formData.notes
                 },
                 {
@@ -220,13 +239,24 @@ export default function MemberContributions() {
             setFormData({
                 contribution_id: "",
                 payment_method: "Manual",
-                transaction_reference: "",
+                phone_number: "",
                 notes: ""
             });
 
-            setSuccessMessage(
-                "Your payment has been submitted successfully and is awaiting Chairperson approval."
-            );
+            if (
+                response.data.status === "Pending" &&
+                response.data.checkout_request_id
+            ) {
+                setSuccessMessage(
+                    response.data.message ||
+                    "M-Pesa prompt sent. Complete the payment on your phone. Your contribution will await Chairperson approval after Safaricom confirms payment."
+                );
+            } else {
+                setSuccessMessage(
+                    response.data.message ||
+                    "Your payment has been submitted successfully and is awaiting Chairperson approval."
+                );
+            }
 
             await fetchContributions();
 
@@ -240,6 +270,7 @@ export default function MemberContributions() {
                 responseData?.message ||
                 "Unable to submit payment. Please try again."
             );
+
         } finally {
             setSubmitting(false);
         }
@@ -257,6 +288,7 @@ export default function MemberContributions() {
                 <div className="alert alert-success alert-dismissible fade show">
                     <CheckCircle size={18} className="me-2" />
                     {successMessage}
+
                     <button
                         type="button"
                         className="btn-close"
@@ -448,7 +480,9 @@ export default function MemberContributions() {
                                                     KES {formatAmount(item.amount)}
                                                 </td>
 
-                                                <td>{item.payment_method || "—"}</td>
+                                                <td>
+                                                    {item.payment_method || "—"}
+                                                </td>
 
                                                 <td>
                                                     <small>
@@ -456,13 +490,18 @@ export default function MemberContributions() {
                                                     </small>
                                                 </td>
 
-                                                <td>{getStatusBadge(item.status)}</td>
+                                                <td>
+                                                    {getStatusBadge(item.status)}
+                                                </td>
                                             </tr>
                                         ))}
 
                                         {filteredContributions.length === 0 && (
                                             <tr>
-                                                <td colSpan="7" className="text-center text-muted py-5">
+                                                <td
+                                                    colSpan="7"
+                                                    className="text-center text-muted py-5"
+                                                >
                                                     {contributions.length === 0
                                                         ? "You don't have any contribution records yet."
                                                         : "No contributions match your search or selected filter."}
@@ -526,6 +565,7 @@ export default function MemberContributions() {
                                         </div>
                                     )}
 
+                                    {/* Select contribution */}
                                     <div className="mb-3">
                                         <label className="form-label fw-semibold">
                                             Select Outstanding Contribution
@@ -555,6 +595,7 @@ export default function MemberContributions() {
                                         </select>
                                     </div>
 
+                                    {/* Payment method */}
                                     <div className="mb-3">
                                         <label className="form-label fw-semibold">
                                             Payment Method
@@ -573,7 +614,7 @@ export default function MemberContributions() {
                                                         setFormData({
                                                             ...formData,
                                                             payment_method: "Manual",
-                                                            transaction_reference: ""
+                                                            phone_number: ""
                                                         })
                                                     }
                                                 >
@@ -604,28 +645,38 @@ export default function MemberContributions() {
                                         </div>
                                     </div>
 
+                                    {/* M-Pesa phone number */}
                                     {formData.payment_method === "M-Pesa" && (
                                         <div className="mb-3">
                                             <label className="form-label fw-semibold">
-                                                M-Pesa Transaction Reference
+                                                M-Pesa Phone Number
                                             </label>
 
-                                            <input
-                                                type="text"
-                                                className="form-control"
-                                                name="transaction_reference"
-                                                placeholder="e.g. QK12345678"
-                                                value={formData.transaction_reference}
-                                                onChange={handleFormChange}
-                                                required
-                                            />
+                                            <div className="input-group">
+                                                <span className="input-group-text">
+                                                    <Smartphone size={17} />
+                                                </span>
+
+                                                <input
+                                                    type="tel"
+                                                    className="form-control"
+                                                    name="phone_number"
+                                                    placeholder="0712345678"
+                                                    value={formData.phone_number}
+                                                    onChange={handleFormChange}
+                                                    required
+                                                />
+                                            </div>
 
                                             <small className="text-muted">
-                                                Enter the transaction code from your M-Pesa message.
+                                                Enter the Safaricom number that should
+                                                receive the STK Push. You can use
+                                                0712345678 or 254712345678.
                                             </small>
                                         </div>
                                     )}
 
+                                    {/* Additional notes */}
                                     <div className="mb-3">
                                         <label className="form-label fw-semibold">
                                             Additional Notes
@@ -641,11 +692,26 @@ export default function MemberContributions() {
                                         />
                                     </div>
 
+                                    {/* Payment information */}
                                     <div className="alert alert-info small mb-0">
-                                        Your submission will remain awaiting approval
-                                        until the Chairperson verifies the payment.
-                                        Submitting this form does not automatically
-                                        confirm receipt of money.
+                                        {formData.payment_method === "M-Pesa" ? (
+                                            <>
+                                                An M-Pesa payment prompt will be
+                                                sent to your phone. Complete the
+                                                payment on your phone. Safaricom
+                                                must confirm the payment before
+                                                it can be submitted for Chairperson
+                                                approval.
+                                            </>
+                                        ) : (
+                                            <>
+                                                Your manual payment submission
+                                                will await Chairperson approval.
+                                                Submitting this form does not
+                                                automatically confirm receipt
+                                                of money.
+                                            </>
+                                        )}
                                     </div>
                                 </div>
 
@@ -662,15 +728,22 @@ export default function MemberContributions() {
                                     <button
                                         type="submit"
                                         className="btn btn-success"
-                                        disabled={submitting || unpaidContributions.length === 0}
+                                        disabled={
+                                            submitting ||
+                                            unpaidContributions.length === 0
+                                        }
                                     >
                                         {submitting ? (
                                             <>
                                                 <span className="spinner-border spinner-border-sm me-2" />
-                                                Submitting...
+                                                {formData.payment_method === "M-Pesa"
+                                                    ? "Sending STK Push..."
+                                                    : "Submitting..."}
                                             </>
                                         ) : (
-                                            "Submit Payment"
+                                            formData.payment_method === "M-Pesa"
+                                                ? "Pay with M-Pesa"
+                                                : "Submit Payment"
                                         )}
                                     </button>
                                 </div>

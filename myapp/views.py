@@ -1,4 +1,4 @@
-from django.db import models
+from django.db import models, transaction
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.conf import settings
@@ -530,3 +530,91 @@ class MemberContributionSubmitView(APIView):
                 status=status.HTTP_502_BAD_GATEWAY
             )
 
+
+class CashContributionReviewView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, pk):
+        decision = request.data.get('decision')
+
+        if decision not in ['Approved', 'Rejected']:
+            return Response(
+                {
+                    'detail': 'Decision must be Approved or Rejected.'
+                },
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        with transaction.atomic():
+            contribution = get_object_or_404(
+                Contribution.objects.select_for_update().select_related(
+                    'membership',
+                    'membership__chama'
+                ),
+                pk=pk
+            )
+
+            # Only the active Chairperson can approve cash contributions.
+            authorized = Membership.objects.filter(
+                user=request.user,
+                chama=contribution.membership.chama,
+                role='Chairperson',
+                status='Active'
+            ).exists()
+
+            if not authorized:
+                raise PermissionDenied(
+                    "Only an active Chairperson can review cash contributions."
+                )
+
+            # This approval endpoint is strictly for cash payments.
+            if contribution.payment_method != 'Cash':
+                return Response(
+                    {
+                        'detail': 'Only cash contributions can be reviewed here.'
+                    },
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+
+            if contribution.status != 'Submitted':
+                return Response(
+                    {
+                        'detail': 'This cash contribution has already been reviewed or is not awaiting approval.'
+                    },
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+
+            if decision == 'Approved':
+                contribution.status = 'Paid'
+                contribution.payment_date = timezone.now()
+
+                message = 'Cash contribution approved successfully.'
+
+            else:
+                contribution.status = 'Rejected'
+                contribution.payment_date = None
+
+                message = 'Cash contribution rejected.'
+
+            contribution.notes = (
+                f"{contribution.notes}\n"
+                f"Cash payment {decision.lower()} by "
+                f"{request.user.username} on "
+                f"{timezone.localtime().strftime('%d/%m/%Y %H:%M')}."
+            ).strip()
+
+            contribution.save(
+                update_fields=[
+                    'status',
+                    'payment_date',
+                    'notes',
+                    'updated_at'
+                ]
+            )
+
+        return Response({
+            'message': message,
+            'contribution_id': contribution.id,
+            'status': contribution.status,
+            'payment_date': contribution.payment_date
+        })

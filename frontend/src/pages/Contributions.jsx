@@ -3,13 +3,15 @@ import { useEffect, useState } from "react";
 import axios from "axios";
 import {
     Wallet,
-    CheckCircle,
     Clock,
     AlertCircle,
     Search,
     RefreshCw,
     Plus,
-    X
+    X,
+    CheckCircle,
+    XCircle,
+    ShieldCheck
 } from "lucide-react";
 
 import PageHeader from "../components/PageHeader";
@@ -26,6 +28,7 @@ export default function Contributions() {
 
     const [showForm, setShowForm] = useState(false);
     const [saving, setSaving] = useState(false);
+    const [reviewingId, setReviewingId] = useState(null);
 
     const [search, setSearch] = useState("");
     const [statusFilter, setStatusFilter] = useState("All");
@@ -133,10 +136,49 @@ export default function Contributions() {
                 typeof responseData === "string"
                     ? responseData
                     : responseData?.detail ||
-                      "Failed to record contribution. Check the details and try again."
+                    "Failed to record contribution. Check the details and try again."
             );
         } finally {
             setSaving(false);
+        }
+    };
+
+    // Review a submitted cash contribution.
+    const handleCashReview = async (contributionId, decision) => {
+        const action = decision === "Approved" ? "approve" : "reject";
+
+        const confirmed = window.confirm(
+            `Are you sure you want to ${action} this cash contribution?`
+        );
+
+        if (!confirmed) return;
+
+        setReviewingId(contributionId);
+        setError("");
+        setSuccess("");
+
+        try {
+            const response = await axios.post(
+                `${API_URL}contributions/${contributionId}/cash-review/`,
+                { decision },
+                { headers }
+            );
+
+            setSuccess(
+                response.data.message ||
+                `Cash contribution ${action}d successfully.`
+            );
+
+            await fetchData();
+        } catch (err) {
+            console.error(err);
+
+            setError(
+                err.response?.data?.detail ||
+                `Failed to ${action} cash contribution. Please try again.`
+            );
+        } finally {
+            setReviewingId(null);
         }
     };
 
@@ -150,6 +192,12 @@ export default function Contributions() {
 
     const overdueContributions = contributions.filter(
         item => item.status === "Overdue"
+    );
+
+    const submittedCashContributions = contributions.filter(
+        item =>
+            item.payment_method === "Cash" &&
+            item.status === "Submitted"
     );
 
     const paidAmount = paidContributions.reduce(
@@ -200,7 +248,11 @@ export default function Contributions() {
                 return "bg-success-subtle text-success";
             case "Pending":
                 return "bg-warning-subtle text-warning-emphasis";
+            case "Submitted":
+                return "bg-info-subtle text-info-emphasis";
             case "Overdue":
+                return "bg-danger-subtle text-danger";
+            case "Rejected":
                 return "bg-danger-subtle text-danger";
             case "Waived":
                 return "bg-secondary-subtle text-secondary";
@@ -239,7 +291,6 @@ export default function Contributions() {
             {/* Summary cards */}
 
             <div className="row g-3 mb-4">
-
                 <div className="col-md-4">
                     <div className="card border-0 shadow-sm p-3 h-100">
                         <div className="d-flex justify-content-between">
@@ -296,14 +347,34 @@ export default function Contributions() {
                         </div>
                     </div>
                 </div>
-
             </div>
+
+            {/* Cash approval notice */}
+
+            {submittedCashContributions.length > 0 && (
+                <div className="card border-0 shadow-sm p-3 mb-4">
+                    <div className="d-flex align-items-center gap-3">
+                        <div className="rounded-circle bg-info-subtle p-3">
+                            <ShieldCheck size={24} className="text-info" />
+                        </div>
+
+                        <div>
+                            <h6 className="fw-bold mb-1">
+                                Cash Payments Awaiting Approval
+                            </h6>
+                            <p className="text-secondary mb-0">
+                                {submittedCashContributions.length} cash contribution(s)
+                                require your review.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            )}
 
             {/* Record contribution form */}
 
             {showForm && (
                 <div className="card border-0 shadow-sm p-4 mb-4">
-
                     <div className="d-flex justify-content-between align-items-center mb-3">
                         <div>
                             <h5 className="fw-bold mb-1">
@@ -324,7 +395,6 @@ export default function Contributions() {
 
                     <form onSubmit={handleSubmit}>
                         <div className="row g-3">
-
                             <div className="col-md-6">
                                 <label className="form-label">
                                     Select Member
@@ -438,7 +508,6 @@ export default function Contributions() {
                                     Cancel
                                 </button>
                             </div>
-
                         </div>
                     </form>
                 </div>
@@ -447,11 +516,8 @@ export default function Contributions() {
             {/* Contribution records */}
 
             <div className="card border-0 shadow-sm">
-
                 <div className="card-body">
-
                     <div className="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
-
                         <div>
                             <h5 className="fw-bold mb-1">
                                 Contribution Records
@@ -483,11 +549,9 @@ export default function Contributions() {
                                 Record Contribution
                             </button>
                         </div>
-
                     </div>
 
                     <div className="row g-2 mb-3">
-
                         <div className="col-md-7">
                             <div className="input-group">
                                 <span className="input-group-text bg-white">
@@ -513,11 +577,12 @@ export default function Contributions() {
                                 <option value="All">All statuses</option>
                                 <option value="Paid">Paid</option>
                                 <option value="Pending">Pending</option>
+                                <option value="Submitted">Submitted</option>
                                 <option value="Overdue">Overdue</option>
+                                <option value="Rejected">Rejected</option>
                                 <option value="Waived">Waived</option>
                             </select>
                         </div>
-
                     </div>
 
                     {loading ? (
@@ -538,7 +603,6 @@ export default function Contributions() {
                     ) : (
                         <div className="table-responsive">
                             <table className="table table-hover align-middle">
-
                                 <thead className="table-light">
                                     <tr>
                                         <th>Member</th>
@@ -548,6 +612,7 @@ export default function Contributions() {
                                         <th>Payment Date</th>
                                         <th>Method</th>
                                         <th>Status</th>
+                                        <th>Actions</th>
                                     </tr>
                                 </thead>
 
@@ -577,10 +642,46 @@ export default function Contributions() {
                                                     {item.status}
                                                 </span>
                                             </td>
+
+                                            <td>
+                                                {item.payment_method === "Cash" &&
+                                                    item.status === "Submitted" ? (
+                                                    <div className="d-flex gap-2">
+                                                        <button
+                                                            className="btn btn-sm btn-success"
+                                                            title="Approve cash payment"
+                                                            disabled={reviewingId === item.id}
+                                                            onClick={() =>
+                                                                handleCashReview(item.id, "Approved")
+                                                            }
+                                                        >
+                                                            {reviewingId === item.id ? (
+                                                                <span className="spinner-border spinner-border-sm" />
+                                                            ) : (
+                                                                <CheckCircle size={16} />
+                                                            )}
+                                                            <span className="ms-1">Approve</span>
+                                                        </button>
+
+                                                        <button
+                                                            className="btn btn-sm btn-outline-danger"
+                                                            title="Reject cash payment"
+                                                            disabled={reviewingId === item.id}
+                                                            onClick={() =>
+                                                                handleCashReview(item.id, "Rejected")
+                                                            }
+                                                        >
+                                                            <XCircle size={16} />
+                                                            <span className="ms-1">Reject</span>
+                                                        </button>
+                                                    </div>
+                                                ) : (
+                                                    <span className="text-secondary small">—</span>
+                                                )}
+                                            </td>
                                         </tr>
                                     ))}
                                 </tbody>
-
                             </table>
                         </div>
                     )}
@@ -588,7 +689,6 @@ export default function Contributions() {
                     <div className="text-secondary small mt-3">
                         Showing {filteredContributions.length} of {contributions.length} contribution records.
                     </div>
-
                 </div>
             </div>
         </div>
