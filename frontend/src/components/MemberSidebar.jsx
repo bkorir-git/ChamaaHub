@@ -44,7 +44,7 @@ export default function MemberSidebar({
                     {!collapsed && (
                         <>
                             <small>MY CHAMA</small>
-                            <strong>Furaha Investment Club</strong>
+                            <strong>{chamaName}</strong>
                         </>
                     )}
                 </div>
