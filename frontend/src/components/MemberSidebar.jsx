@@ -88,9 +88,6 @@ export default function MemberSidebar({
                         }}
                     />
 
-                    {!collapsed && (
-                        <span className="brand-name">ChamaaHub</span>
-                    )}
 
                     <button className="mobile-close" onClick={onClose}>
                         <X size={20} />

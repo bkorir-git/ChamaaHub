@@ -16,7 +16,10 @@ import {
 
 import PageHeader from "../components/PageHeader";
 
-const API = "https://chamaahub.onrender.com/api/v1/";
+const API = (
+    import.meta.env.VITE_API_URL ||
+    "https://chamaahub.onrender.com/api/v1"
+).replace(/\/+$/, "");
 
 export default function MemberProfile() {
     const [member, setMember] = useState(null);
