@@ -93,7 +93,7 @@ export default function Loans() {
             setSuccess("");
 
             await axios.post(
-                `${API}loans/${selectedLoan.id}/review/`,
+                `${API}/loans/${selectedLoan.id}/review/`,
                 {
                     decision,
                     approval_reason: reason,
@@ -483,11 +483,10 @@ export default function Loans() {
 
                                     <button
                                         type="submit"
-                                        className={`btn ${
-                                            decision === "Approved"
+                                        className={`btn ${decision === "Approved"
                                                 ? "btn-success"
                                                 : "btn-danger"
-                                        }`}
+                                            }`}
                                         disabled={
                                             submitting ||
                                             (decision === "Rejected" && !reason.trim())
