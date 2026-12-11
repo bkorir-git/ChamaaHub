@@ -79,10 +79,12 @@ class MemberAccountSerializer(serializers.Serializer):
             return membership
 
 
+
 class AdminChamaCreateSerializer(serializers.ModelSerializer):
     class Meta:
         model = Chama
         fields = [
+            'id',
             'name',
             'description',
             'registration_number',
@@ -91,6 +93,7 @@ class AdminChamaCreateSerializer(serializers.ModelSerializer):
             'contact_phone',
             'is_active',
         ]
+
 
 
 class AdminChairpersonCreateSerializer(serializers.Serializer):
