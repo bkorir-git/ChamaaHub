@@ -16,7 +16,7 @@ import {
 
 import PageHeader from "../components/PageHeader";
 
-const API = "http://127.0.0.1:8000/api/v1/";
+const API = "https://chamaahub.onrender.com/api/v1/";
 
 export default function MemberProfile() {
     const [member, setMember] = useState(null);
