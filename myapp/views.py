@@ -614,8 +614,7 @@ class MemberContributionSubmitView(APIView):
             Contribution,
             id=contribution_id,
             membership__user=request.user,
-            membership__status='Active',
-            membership__role='Member'
+            membership__status='Active'
         )
 
         if contribution.status not in ['Pending', 'Overdue']:
@@ -732,6 +731,7 @@ class MemberContributionSubmitView(APIView):
                 {'detail': 'Unable to initiate M-Pesa payment. Please try again.'},
                 status=status.HTTP_502_BAD_GATEWAY
             )
+
 
 class MpesaCallbackView(APIView):
     authentication_classes = []
@@ -962,6 +962,7 @@ class MpesaCallbackView(APIView):
         })
 
 
+
 class CashContributionReviewView(APIView):
     permission_classes = [IsAuthenticated]
 
@@ -985,20 +986,21 @@ class CashContributionReviewView(APIView):
                 pk=pk
             )
 
-            # Only the active Chairperson can approve cash contributions.
+            # Active Chairpersons and Treasurers can review cash contributions.
+            # They can also approve their own contributions.
             authorized = Membership.objects.filter(
                 user=request.user,
                 chama=contribution.membership.chama,
-                role='Chairperson',
+                role__in=['Chairperson', 'Treasurer'],
                 status='Active'
             ).exists()
 
             if not authorized:
                 raise PermissionDenied(
-                    "Only an active Chairperson can review cash contributions."
+                    "Only an active Chairperson or Treasurer can review cash contributions."
                 )
 
-            # This approval endpoint is strictly for cash payments.
+            # This endpoint is strictly for cash payments.
             if contribution.payment_method != 'Cash':
                 return Response(
                     {
@@ -1049,6 +1051,8 @@ class CashContributionReviewView(APIView):
             'status': contribution.status,
             'payment_date': contribution.payment_date
         })
+
+
 class AdminUserListView(generics.ListAPIView):
     serializer_class = AdminUserListSerializer
     permission_classes = [IsAuthenticated]
