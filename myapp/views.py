@@ -195,6 +195,7 @@ class ContributionViewSet(viewsets.ReadOnlyModelViewSet):
         ).distinct()
 
 
+
 class ContributionCreateView(APIView):
     permission_classes = [IsAuthenticated]
 
@@ -296,6 +297,7 @@ class ContributionCreateView(APIView):
             )
 
         amount = chama.default_contribution_amount
+        frequency = chama.contribution_frequency
         due_date = self._calculate_due_date(chama)
 
         with transaction.atomic():
@@ -304,6 +306,7 @@ class ContributionCreateView(APIView):
                 Contribution.objects.filter(
                     membership__in=memberships,
                     contribution_type=contribution_type,
+                    contribution_frequency=frequency,
                     due_date=due_date
                 ).values_list(
                     'membership_id',
@@ -315,11 +318,12 @@ class ContributionCreateView(APIView):
                 return Response(
                     {
                         'detail': (
-                            'A contribution of this type has already '
-                            'been created for this due date. '
+                            'A contribution of this type and frequency '
+                            'has already been created for this due date. '
                             'Duplicate creation is not allowed.'
                         ),
-                        'due_date': due_date
+                        'due_date': due_date,
+                        'contribution_frequency': frequency
                     },
                     status=status.HTTP_400_BAD_REQUEST
                 )
@@ -328,6 +332,7 @@ class ContributionCreateView(APIView):
                 Contribution(
                     membership=membership,
                     contribution_type=contribution_type,
+                    contribution_frequency=frequency,
                     amount=amount,
                     due_date=due_date,
                     status='Pending',
@@ -345,6 +350,7 @@ class ContributionCreateView(APIView):
                 'message': 'Group contribution created successfully.',
                 'chama': chama.name,
                 'contribution_type': contribution_type,
+                'contribution_frequency': frequency,
                 'amount_per_member': str(amount),
                 'due_date': due_date,
                 'members_assigned': len(created),
@@ -356,6 +362,7 @@ class ContributionCreateView(APIView):
             },
             status=status.HTTP_201_CREATED
         )
+
 
 
 class MemberContributionPaymentView(APIView):

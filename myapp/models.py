@@ -123,6 +123,18 @@ class Contribution(models.Model):
         choices=TYPE_CHOICES,
         default='Monthly'
     )
+    FREQUENCY_CHOICES = [
+        ('Weekly', 'Weekly'),
+        ('Monthly', 'Monthly'),
+        ('Quarterly', 'Quarterly'),
+        ('Annually', 'Annually'),
+    ]
+
+    contribution_frequency = models.CharField(
+        max_length=20,
+        choices=FREQUENCY_CHOICES,
+        default='Monthly'
+    )
 
     amount = models.DecimalField(
         max_digits=12,

@@ -184,6 +184,7 @@ class ContributionSerializer(serializers.ModelSerializer):
             'membership',
             'member_name',
             'contribution_type',
+            'contribution_frequency',
             'amount',
             'due_date',
             'payment_date',
@@ -202,7 +203,6 @@ class ContributionSerializer(serializers.ModelSerializer):
             'recorded_by',
             'created_at',
         ]
-
 
 class LoanSerializer(serializers.ModelSerializer):
     member_name = serializers.CharField(
