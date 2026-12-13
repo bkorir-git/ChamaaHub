@@ -24,6 +24,7 @@ export default function Contributions() {
     const [contributions, setContributions] = useState([]);
     const [members, setMembers] = useState([]);
     const [chama, setChama] = useState(null);
+    const [currentUser, setCurrentUser] = useState(null);
 
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
@@ -32,6 +33,13 @@ export default function Contributions() {
     const [showForm, setShowForm] = useState(false);
     const [saving, setSaving] = useState(false);
     const [reviewingId, setReviewingId] = useState(null);
+
+    const [showPaymentModal, setShowPaymentModal] = useState(false);
+    const [selectedContribution, setSelectedContribution] = useState(null);
+    const [paymentMethod, setPaymentMethod] = useState("Manual");
+    const [phoneNumber, setPhoneNumber] = useState("");
+    const [paymentNotes, setPaymentNotes] = useState("");
+    const [submittingPayment, setSubmittingPayment] = useState(false);
 
     const [search, setSearch] = useState("");
     const [statusFilter, setStatusFilter] = useState("All");
@@ -59,15 +67,18 @@ export default function Contributions() {
             const [
                 contributionResponse,
                 memberResponse,
-                chamaResponse
+                chamaResponse,
+                userResponse
             ] = await Promise.all([
                 axios.get(`${API_URL}/contributions/`, { headers }),
                 axios.get(`${API_URL}/members/`, { headers }),
-                axios.get(`${API_URL}/chamas/`, { headers })
+                axios.get(`${API_URL}/chamas/`, { headers }),
+                axios.get(`${API_URL}/auth/me/`, { headers })
             ]);
 
             setContributions(getList(contributionResponse.data));
             setMembers(getList(memberResponse.data));
+            setCurrentUser(userResponse.data);
 
             const chamas = getList(chamaResponse.data);
 
@@ -128,6 +139,85 @@ export default function Contributions() {
                 year: "numeric"
             }
         );
+    };
+
+    // Identify the logged-in user's own Chairperson membership.
+    const chairpersonMembershipIds = (
+        currentUser?.memberships || []
+    )
+        .filter(membership => membership.role === "Chairperson")
+        .map(membership => Number(membership.membership_id));
+
+    const isOwnContribution = item =>
+        chairpersonMembershipIds.includes(Number(item.membership));
+
+    const openPaymentModal = (contribution) => {
+        setSelectedContribution(contribution);
+        setPaymentMethod("Manual");
+        setPhoneNumber("");
+        setPaymentNotes("");
+        setError("");
+        setSuccess("");
+        setShowPaymentModal(true);
+    };
+
+    const closePaymentModal = () => {
+        if (submittingPayment) return;
+
+        setShowPaymentModal(false);
+        setSelectedContribution(null);
+        setPhoneNumber("");
+        setPaymentNotes("");
+    };
+
+    const handlePaymentSubmit = async (e) => {
+        e.preventDefault();
+
+        if (!selectedContribution) return;
+
+        if (paymentMethod === "M-Pesa" && !phoneNumber.trim()) {
+            setError("Enter your M-Pesa phone number.");
+            return;
+        }
+
+        setSubmittingPayment(true);
+        setError("");
+        setSuccess("");
+
+        try {
+            const response = await axios.post(
+                `${API_URL}/contributions/submit/`,
+                {
+                    contribution_id: selectedContribution.id,
+                    payment_method: paymentMethod,
+                    phone_number: phoneNumber,
+                    notes: paymentNotes
+                },
+                { headers }
+            );
+
+            setSuccess(
+                response.data.message ||
+                "Payment submitted successfully."
+            );
+
+            setShowPaymentModal(false);
+            setSelectedContribution(null);
+            setPhoneNumber("");
+            setPaymentNotes("");
+
+            await fetchData();
+
+        } catch (err) {
+            console.error(err);
+
+            setError(
+                err.response?.data?.detail ||
+                "Unable to submit payment. Please try again."
+            );
+        } finally {
+            setSubmittingPayment(false);
+        }
     };
 
     const handleSubmit = async (e) => {
@@ -479,7 +569,6 @@ export default function Contributions() {
                     {chama ? (
                         <form onSubmit={handleSubmit}>
                             <div className="row g-3">
-
                                 <div className="col-md-6">
                                     <label className="form-label">
                                         Chama
@@ -602,6 +691,169 @@ export default function Contributions() {
                 </div>
             )}
 
+            {/* Chairperson payment modal */}
+
+            {showPaymentModal && selectedContribution && (
+                <div
+                    className="modal d-block"
+                    tabIndex="-1"
+                    role="dialog"
+                    style={{ backgroundColor: "rgba(0,0,0,0.5)" }}
+                >
+                    <div className="modal-dialog modal-dialog-centered">
+                        <div className="modal-content border-0 shadow">
+                            <div className="modal-header">
+                                <div>
+                                    <h5 className="modal-title fw-bold">
+                                        Make Contribution Payment
+                                    </h5>
+                                    <small className="text-secondary">
+                                        Your own Chama contribution
+                                    </small>
+                                </div>
+
+                                <button
+                                    type="button"
+                                    className="btn-close"
+                                    onClick={closePaymentModal}
+                                    disabled={submittingPayment}
+                                />
+                            </div>
+
+                            <form onSubmit={handlePaymentSubmit}>
+                                <div className="modal-body">
+                                    <div className="bg-light rounded p-3 mb-3">
+                                        <div className="d-flex justify-content-between mb-2">
+                                            <span className="text-secondary">
+                                                Contribution
+                                            </span>
+                                            <strong>
+                                                {selectedContribution.contribution_type}
+                                            </strong>
+                                        </div>
+
+                                        <div className="d-flex justify-content-between mb-2">
+                                            <span className="text-secondary">
+                                                Amount due
+                                            </span>
+                                            <strong className="text-primary">
+                                                {formatAmount(selectedContribution.amount)}
+                                            </strong>
+                                        </div>
+
+                                        <div className="d-flex justify-content-between">
+                                            <span className="text-secondary">
+                                                Due date
+                                            </span>
+                                            <strong>
+                                                {formatDate(selectedContribution.due_date)}
+                                            </strong>
+                                        </div>
+                                    </div>
+
+                                    <div className="mb-3">
+                                        <label className="form-label fw-semibold">
+                                            Payment Method
+                                        </label>
+
+                                        <select
+                                            className="form-select"
+                                            value={paymentMethod}
+                                            onChange={e => setPaymentMethod(e.target.value)}
+                                            required
+                                        >
+                                            <option value="Manual">
+                                                Manual / Cash Payment
+                                            </option>
+                                            <option value="M-Pesa">
+                                                M-Pesa STK Push
+                                            </option>
+                                        </select>
+                                    </div>
+
+                                    {paymentMethod === "M-Pesa" && (
+                                        <div className="mb-3">
+                                            <label className="form-label fw-semibold">
+                                                M-Pesa Phone Number
+                                            </label>
+
+                                            <input
+                                                type="tel"
+                                                className="form-control"
+                                                placeholder="0712345678"
+                                                value={phoneNumber}
+                                                onChange={e => setPhoneNumber(e.target.value)}
+                                                required
+                                            />
+
+                                            <small className="text-secondary">
+                                                Enter the number that should receive the STK Push.
+                                            </small>
+                                        </div>
+                                    )}
+
+                                    <div className="mb-3">
+                                        <label className="form-label fw-semibold">
+                                            Notes (Optional)
+                                        </label>
+
+                                        <textarea
+                                            className="form-control"
+                                            rows="3"
+                                            placeholder="Add payment details if necessary..."
+                                            value={paymentNotes}
+                                            onChange={e => setPaymentNotes(e.target.value)}
+                                        />
+                                    </div>
+
+                                    {paymentMethod === "Manual" && (
+                                        <div className="alert alert-info mb-0 small">
+                                            Your manual payment will be recorded as submitted.
+                                            You can then approve it from the contributions table.
+                                        </div>
+                                    )}
+
+                                    {paymentMethod === "M-Pesa" && (
+                                        <div className="alert alert-info mb-0 small">
+                                            An STK Push will be sent to your phone.
+                                            Complete the payment on your phone to confirm it.
+                                        </div>
+                                    )}
+                                </div>
+
+                                <div className="modal-footer">
+                                    <button
+                                        type="button"
+                                        className="btn btn-light"
+                                        onClick={closePaymentModal}
+                                        disabled={submittingPayment}
+                                    >
+                                        Cancel
+                                    </button>
+
+                                    <button
+                                        type="submit"
+                                        className="btn btn-primary"
+                                        disabled={submittingPayment}
+                                    >
+                                        {submittingPayment ? (
+                                            <>
+                                                <span className="spinner-border spinner-border-sm me-2" />
+                                                Submitting...
+                                            </>
+                                        ) : (
+                                            paymentMethod === "M-Pesa"
+                                                ? "Send STK Push"
+                                                : "Submit Payment"
+                                        )}
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            )}
+
             {/* Contribution records */}
 
             <div className="card border-0 shadow-sm">
@@ -710,6 +962,11 @@ export default function Contributions() {
                                         <tr key={item.id}>
                                             <td className="fw-semibold">
                                                 {item.member_name || "Unknown"}
+                                                {isOwnContribution(item) && (
+                                                    <span className="badge bg-primary-subtle text-primary ms-2">
+                                                        You
+                                                    </span>
+                                                )}
                                             </td>
 
                                             <td>{item.contribution_type}</td>
@@ -733,7 +990,16 @@ export default function Contributions() {
                                             </td>
 
                                             <td>
-                                                {item.payment_method === "Cash" &&
+                                                {isOwnContribution(item) &&
+                                                    ["Pending", "Overdue"].includes(item.status) ? (
+                                                    <button
+                                                        className="btn btn-sm btn-primary"
+                                                        onClick={() => openPaymentModal(item)}
+                                                    >
+                                                        <Wallet size={15} className="me-1" />
+                                                        Make Payment
+                                                    </button>
+                                                ) : item.payment_method === "Cash" &&
                                                     item.status === "Submitted" ? (
                                                     <div className="d-flex gap-2">
                                                         <button
