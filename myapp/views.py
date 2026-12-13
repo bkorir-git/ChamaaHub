@@ -871,7 +871,14 @@ class MpesaCallbackView(APIView):
                 filter(str.isdigit, str(phone_number))
             )
 
-            amount_match = received_amount == contribution.amount
+            # Sandbox STK push charges KES 1, production the full amount
+            expected_amount = (
+                Decimal("1")
+                if settings.MPESA_ENVIRONMENT == "sandbox"
+                else contribution.amount
+            )
+
+            amount_match = received_amount == expected_amount
             phone_match = received_phone == expected_phone
 
             print(
