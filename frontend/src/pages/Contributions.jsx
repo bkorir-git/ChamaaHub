@@ -157,7 +157,7 @@ export default function Contributions() {
 
         try {
             const response = await axios.post(
-                `${API_URL}contributions/create/`,
+                `${API_URL}/contributions/create/`,
                 {
                     chama: chama.id,
                     contribution_type: formData.contribution_type
