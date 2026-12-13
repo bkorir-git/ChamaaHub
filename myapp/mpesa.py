@@ -87,7 +87,7 @@ def initiate_stk_push(phone_number, amount, account_reference, description):
         "Password": password,
         "Timestamp": timestamp,
         "TransactionType": "CustomerPayBillOnline",
-        "Amount": int(amount),
+        "Amount": 1 if settings.MPESA_ENVIRONMENT == "sandbox" else int(amount),
         "PartyA": int(phone_number),
         "PartyB": shortcode,
         "PhoneNumber": int(phone_number),
