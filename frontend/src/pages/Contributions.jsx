@@ -203,7 +203,7 @@ export default function Contributions() {
 
         try {
             const response = await axios.post(
-                `${API_URL}contributions/${contributionId}/cash-review/`,
+                `${API_URL}/contributions/${contributionId}/cash-review/`,
                 { decision },
                 { headers }
             );
