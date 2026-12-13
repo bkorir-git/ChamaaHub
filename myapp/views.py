@@ -748,6 +748,13 @@ class MpesaCallbackView(APIView):
             'ResultDesc',
             'M-Pesa payment result received.'
         )
+        print(
+            "MPESA CALLBACK RESULT:",
+            {
+                "result_code": result_code,
+                "result_description": result_description,
+            }
+        )
 
         if not checkout_request_id:
             return Response({
@@ -833,6 +840,17 @@ class MpesaCallbackView(APIView):
 
             received_phone = ''.join(
                 filter(str.isdigit, str(phone_number))
+            )
+            print(
+                "MPESA CALLBACK VERIFICATION:",
+                {
+                    "result_code": result_code,
+                    "amount_match": received_amount == contribution.amount,
+                    "phone_match": received_phone == expected_phone,
+                    "contribution_amount": str(contribution.amount),
+                    "received_amount": str(received_amount),
+                    "contribution_status": contribution.status,
+                }
             )
 
             if (
