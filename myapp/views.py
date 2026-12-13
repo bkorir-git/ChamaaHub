@@ -732,6 +732,7 @@ class MemberContributionSubmitView(APIView):
                 {'detail': 'Unable to initiate M-Pesa payment. Please try again.'},
                 status=status.HTTP_502_BAD_GATEWAY
             )
+
 class MpesaCallbackView(APIView):
     authentication_classes = []
     permission_classes = []
@@ -748,15 +749,18 @@ class MpesaCallbackView(APIView):
             'ResultDesc',
             'M-Pesa payment result received.'
         )
+
         print(
             "MPESA CALLBACK RESULT:",
             {
+                "checkout_request_id": checkout_request_id,
                 "result_code": result_code,
                 "result_description": result_description,
             }
         )
 
         if not checkout_request_id:
+            print("MPESA CALLBACK ERROR: Missing CheckoutRequestID")
             return Response({
                 'ResultCode': 0,
                 'ResultDesc': 'Callback received.'
@@ -767,20 +771,35 @@ class MpesaCallbackView(APIView):
                 checkout_request_id=checkout_request_id
             ).first()
 
+            print(
+                "MPESA CALLBACK CONTRIBUTION LOOKUP:",
+                {
+                    "found": contribution is not None,
+                    "contribution_id": contribution.id if contribution else None,
+                    "status": contribution.status if contribution else None,
+                }
+            )
+
             if not contribution:
+                print(
+                    "MPESA CALLBACK ERROR: No contribution matches CheckoutRequestID",
+                    checkout_request_id
+                )
                 return Response({
                     'ResultCode': 0,
                     'ResultDesc': 'Callback received.'
                 })
 
-            # Idempotency: do not process an already-paid contribution again.
             if contribution.status == 'Paid':
+                print(
+                    "MPESA CALLBACK: Already paid",
+                    contribution.id
+                )
                 return Response({
                     'ResultCode': 0,
                     'ResultDesc': 'Payment already processed.'
                 })
 
-            # Handle cancelled, failed or unsuccessful STK requests.
             if result_code != 0:
                 contribution.mpesa_result_description = str(
                     result_description
@@ -791,12 +810,19 @@ class MpesaCallbackView(APIView):
                     'updated_at'
                 ])
 
+                print(
+                    "MPESA CALLBACK: Unsuccessful payment",
+                    {
+                        "contribution_id": contribution.id,
+                        "result_code": result_code,
+                    }
+                )
+
                 return Response({
                     'ResultCode': 0,
                     'ResultDesc': 'Callback processed.'
                 })
 
-            # Extract payment metadata.
             metadata = (
                 callback.get('CallbackMetadata', {})
                 .get('Item', [])
@@ -822,41 +848,46 @@ class MpesaCallbackView(APIView):
                     'updated_at'
                 ])
 
+                print(
+                    "MPESA CALLBACK ERROR: Incomplete payment metadata",
+                    contribution.id
+                )
+
                 return Response({
                     'ResultCode': 0,
                     'ResultDesc': 'Callback received.'
                 })
 
-            # Verify the amount.
             try:
                 received_amount = Decimal(str(amount))
             except (InvalidOperation, TypeError, ValueError):
                 received_amount = None
 
-            # Verify the phone number.
             expected_phone = ''.join(
-                filter(str.isdigit, contribution.payment_phone_number)
+                filter(str.isdigit, contribution.payment_phone_number or '')
             )
 
             received_phone = ''.join(
                 filter(str.isdigit, str(phone_number))
             )
+
+            amount_match = received_amount == contribution.amount
+            phone_match = received_phone == expected_phone
+
             print(
                 "MPESA CALLBACK VERIFICATION:",
                 {
+                    "contribution_id": contribution.id,
                     "result_code": result_code,
-                    "amount_match": received_amount == contribution.amount,
-                    "phone_match": received_phone == expected_phone,
+                    "amount_match": amount_match,
+                    "phone_match": phone_match,
                     "contribution_amount": str(contribution.amount),
                     "received_amount": str(received_amount),
                     "contribution_status": contribution.status,
                 }
             )
 
-            if (
-                received_amount != contribution.amount
-                or received_phone != expected_phone
-            ):
+            if not amount_match or not phone_match:
                 contribution.mpesa_result_description = (
                     'Payment verification failed: amount or phone mismatch.'
                 )
@@ -866,19 +897,30 @@ class MpesaCallbackView(APIView):
                     'updated_at'
                 ])
 
+                print(
+                    "MPESA CALLBACK ERROR: Amount or phone mismatch",
+                    contribution.id
+                )
+
                 return Response({
                     'ResultCode': 0,
                     'ResultDesc': 'Callback received.'
                 })
 
-            # Only pending or overdue contributions can be paid.
             if contribution.status not in ['Pending', 'Overdue']:
+                print(
+                    "MPESA CALLBACK ERROR: Contribution not awaiting payment",
+                    {
+                        "contribution_id": contribution.id,
+                        "status": contribution.status,
+                    }
+                )
+
                 return Response({
                     'ResultCode': 0,
                     'ResultDesc': 'Contribution is not awaiting payment.'
                 })
 
-            # Confirm successful payment.
             contribution.status = 'Paid'
             contribution.payment_date = timezone.now()
             contribution.mpesa_receipt_number = str(receipt_number)
@@ -896,10 +938,22 @@ class MpesaCallbackView(APIView):
                 'updated_at'
             ])
 
+            contribution.refresh_from_db()
+
+            print(
+                "MPESA CALLBACK DATABASE UPDATE:",
+                {
+                    "contribution_id": contribution.id,
+                    "status": contribution.status,
+                    "receipt": contribution.mpesa_receipt_number,
+                }
+            )
+
         return Response({
             'ResultCode': 0,
             'ResultDesc': 'Payment confirmed successfully.'
         })
+
 
 class CashContributionReviewView(APIView):
     permission_classes = [IsAuthenticated]
