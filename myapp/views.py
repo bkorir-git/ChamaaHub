@@ -2,8 +2,10 @@ from django.db import models, transaction
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.conf import settings
+from decimal import Decimal, InvalidOperation
 
 from rest_framework import viewsets, generics, status
+from django.contrib.auth.models import User
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
@@ -730,7 +732,156 @@ class MemberContributionSubmitView(APIView):
                 {'detail': 'Unable to initiate M-Pesa payment. Please try again.'},
                 status=status.HTTP_502_BAD_GATEWAY
             )
+class MpesaCallbackView(APIView):
+    authentication_classes = []
+    permission_classes = []
 
+    def post(self, request):
+        callback = (
+            request.data.get('Body', {})
+            .get('stkCallback', {})
+        )
+
+        checkout_request_id = callback.get('CheckoutRequestID')
+        result_code = callback.get('ResultCode')
+        result_description = callback.get(
+            'ResultDesc',
+            'M-Pesa payment result received.'
+        )
+
+        if not checkout_request_id:
+            return Response({
+                'ResultCode': 0,
+                'ResultDesc': 'Callback received.'
+            })
+
+        with transaction.atomic():
+            contribution = Contribution.objects.select_for_update().filter(
+                checkout_request_id=checkout_request_id
+            ).first()
+
+            if not contribution:
+                return Response({
+                    'ResultCode': 0,
+                    'ResultDesc': 'Callback received.'
+                })
+
+            # Idempotency: do not process an already-paid contribution again.
+            if contribution.status == 'Paid':
+                return Response({
+                    'ResultCode': 0,
+                    'ResultDesc': 'Payment already processed.'
+                })
+
+            # Handle cancelled, failed or unsuccessful STK requests.
+            if result_code != 0:
+                contribution.mpesa_result_description = str(
+                    result_description
+                )
+
+                contribution.save(update_fields=[
+                    'mpesa_result_description',
+                    'updated_at'
+                ])
+
+                return Response({
+                    'ResultCode': 0,
+                    'ResultDesc': 'Callback processed.'
+                })
+
+            # Extract payment metadata.
+            metadata = (
+                callback.get('CallbackMetadata', {})
+                .get('Item', [])
+            )
+
+            payment_details = {
+                item.get('Name'): item.get('Value')
+                for item in metadata
+                if isinstance(item, dict) and item.get('Name')
+            }
+
+            receipt_number = payment_details.get('MpesaReceiptNumber')
+            amount = payment_details.get('Amount')
+            phone_number = payment_details.get('PhoneNumber')
+
+            if not receipt_number or amount is None or phone_number is None:
+                contribution.mpesa_result_description = (
+                    'Payment verification failed: incomplete callback metadata.'
+                )
+
+                contribution.save(update_fields=[
+                    'mpesa_result_description',
+                    'updated_at'
+                ])
+
+                return Response({
+                    'ResultCode': 0,
+                    'ResultDesc': 'Callback received.'
+                })
+
+            # Verify the amount.
+            try:
+                received_amount = Decimal(str(amount))
+            except (InvalidOperation, TypeError, ValueError):
+                received_amount = None
+
+            # Verify the phone number.
+            expected_phone = ''.join(
+                filter(str.isdigit, contribution.payment_phone_number)
+            )
+
+            received_phone = ''.join(
+                filter(str.isdigit, str(phone_number))
+            )
+
+            if (
+                received_amount != contribution.amount
+                or received_phone != expected_phone
+            ):
+                contribution.mpesa_result_description = (
+                    'Payment verification failed: amount or phone mismatch.'
+                )
+
+                contribution.save(update_fields=[
+                    'mpesa_result_description',
+                    'updated_at'
+                ])
+
+                return Response({
+                    'ResultCode': 0,
+                    'ResultDesc': 'Callback received.'
+                })
+
+            # Only pending or overdue contributions can be paid.
+            if contribution.status not in ['Pending', 'Overdue']:
+                return Response({
+                    'ResultCode': 0,
+                    'ResultDesc': 'Contribution is not awaiting payment.'
+                })
+
+            # Confirm successful payment.
+            contribution.status = 'Paid'
+            contribution.payment_date = timezone.now()
+            contribution.mpesa_receipt_number = str(receipt_number)
+            contribution.transaction_reference = str(receipt_number)
+            contribution.mpesa_result_description = str(
+                result_description
+            )
+
+            contribution.save(update_fields=[
+                'status',
+                'payment_date',
+                'mpesa_receipt_number',
+                'transaction_reference',
+                'mpesa_result_description',
+                'updated_at'
+            ])
+
+        return Response({
+            'ResultCode': 0,
+            'ResultDesc': 'Payment confirmed successfully.'
+        })
 
 class CashContributionReviewView(APIView):
     permission_classes = [IsAuthenticated]

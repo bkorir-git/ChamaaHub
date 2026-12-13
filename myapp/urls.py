@@ -18,6 +18,7 @@ from .views import (
     CashContributionReviewView,
     AdminChamaCreateView,
     AdminChairpersonCreateView,
+    MpesaCallbackView,
 )
 
 router = DefaultRouter()
@@ -29,6 +30,11 @@ router.register('loans', LoanViewSet, basename='loans')
 router.register('accounts', AccountViewSet, basename='accounts')
 
 urlpatterns = [
+path(
+    'mpesa/callback/',
+    MpesaCallbackView.as_view(),
+    name='mpesa-callback'
+),
 
     path(
         'admin/users/',
