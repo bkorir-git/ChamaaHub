@@ -728,7 +728,7 @@ export default function Contributions() {
                                                 Contribution
                                             </span>
                                             <strong>
-                                                {selectedContribution.contribution_type}
+                                                {selectedContribution.contribution_frequency || chama?.contribution_frequency || "—"}m
                                             </strong>
                                         </div>
 
@@ -969,7 +969,9 @@ export default function Contributions() {
                                                 )}
                                             </td>
 
-                                            <td>{item.contribution_type}</td>
+                                            <td>
+                                                {item.contribution_frequency || chama?.contribution_frequency || "—"}
+                                            </td>
 
                                             <td className="fw-semibold">
                                                 {formatAmount(item.amount)}
