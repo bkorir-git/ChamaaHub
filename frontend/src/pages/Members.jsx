@@ -1,7 +1,16 @@
+
 import { useEffect, useState } from "react";
 import axios from "axios";
 import PageHeader from "../components/PageHeader";
-import { Search, Eye, UserPlus, X, RefreshCw } from "lucide-react";
+import {
+    Search,
+    Eye,
+    UserPlus,
+    X,
+    RefreshCw,
+    UserCheck,
+    UserX,
+} from "lucide-react";
 
 // API base URL
 const API_URL = (
@@ -19,6 +28,7 @@ export default function Members() {
 
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
+    const [updatingMemberId, setUpdatingMemberId] = useState(null);
     const [error, setError] = useState("");
     const [success, setSuccess] = useState("");
 
@@ -96,6 +106,53 @@ export default function Members() {
         fetchChama();
     }, []);
 
+    // Activate or deactivate a member
+    const handleStatusChange = async (member) => {
+        const newStatus = member.status === "Active"
+            ? "Inactive"
+            : "Active";
+
+        const action = newStatus === "Active"
+            ? "activate"
+            : "deactivate";
+
+        const confirmed = window.confirm(
+            `Are you sure you want to ${action} ${member.name}?`
+        );
+
+        if (!confirmed) return;
+
+        try {
+            setUpdatingMemberId(member.id);
+            setError("");
+            setSuccess("");
+
+            await axios.patch(
+                `${API_URL}members/${member.id}/update-status/`,
+                { status: newStatus },
+                { headers: getHeaders() }
+            );
+
+            setSuccess(
+                `${member.name} has been ${newStatus === "Active" ? "activated" : "deactivated"} successfully.`
+            );
+
+            await fetchMembers();
+
+            setTimeout(() => setSuccess(""), 5000);
+
+        } catch (err) {
+            console.error("Member status update error:", err);
+
+            setError(
+                err.response?.data?.detail ||
+                "Could not update member status."
+            );
+        } finally {
+            setUpdatingMemberId(null);
+        }
+    };
+
     const activeCount = members.filter(
         member => member.status === "Active"
     ).length;
@@ -133,6 +190,7 @@ export default function Members() {
         setShowModal(true);
     };
 
+    // Create member account
     const handleSubmit = async (e) => {
         e.preventDefault();
 
@@ -344,13 +402,38 @@ export default function Members() {
                                         </td>
 
                                         <td>
-                                            <button
-                                                className="btn btn-sm btn-outline-primary"
-                                                title="View member"
-                                                onClick={() => setSelectedMember(member)}
-                                            >
-                                                <Eye size={16} />
-                                            </button>
+                                            <div className="d-flex gap-2">
+                                                <button
+                                                    className="btn btn-sm btn-outline-primary"
+                                                    title="View member"
+                                                    onClick={() => setSelectedMember(member)}
+                                                >
+                                                    <Eye size={16} />
+                                                </button>
+
+                                                <button
+                                                    className={`btn btn-sm ${
+                                                        member.status === "Active"
+                                                            ? "btn-outline-danger"
+                                                            : "btn-outline-success"
+                                                    }`}
+                                                    title={
+                                                        member.status === "Active"
+                                                            ? "Deactivate member"
+                                                            : "Activate member"
+                                                    }
+                                                    onClick={() => handleStatusChange(member)}
+                                                    disabled={updatingMemberId === member.id}
+                                                >
+                                                    {updatingMemberId === member.id ? (
+                                                        <RefreshCw size={16} className="spin" />
+                                                    ) : member.status === "Active" ? (
+                                                        <UserX size={16} />
+                                                    ) : (
+                                                        <UserCheck size={16} />
+                                                    )}
+                                                </button>
+                                            </div>
                                         </td>
                                     </tr>
                                 ))

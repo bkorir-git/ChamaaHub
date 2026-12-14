@@ -3,6 +3,7 @@ from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.conf import settings
 from decimal import Decimal, InvalidOperation
+from rest_framework.decorators import action
 
 from rest_framework import viewsets, generics, status
 from django.contrib.auth.models import User
@@ -26,6 +27,7 @@ from .serializers import (
 )
 
 
+
 class MembershipViewSet(viewsets.ReadOnlyModelViewSet):
     serializer_class = MembershipSerializer
     permission_classes = [IsAuthenticated]
@@ -39,6 +41,41 @@ class MembershipViewSet(viewsets.ReadOnlyModelViewSet):
         return Membership.objects.filter(
             chama_id__in=user_chamas
         ).distinct()
+
+    @action(detail=True, methods=['patch'], url_path='update-status')
+    def update_status(self, request, pk=None):
+        membership = self.get_object()
+
+        # Only an active Chairperson of this Chama can change member status.
+        is_chairperson = Membership.objects.filter(
+            user=request.user,
+            chama=membership.chama,
+            role='Chairperson',
+            status='Active'
+        ).exists()
+
+        if not is_chairperson:
+            return Response(
+                {'detail': 'Only the active Chairperson can change member status.'},
+                status=status.HTTP_403_FORBIDDEN
+            )
+
+        new_status = request.data.get('status')
+
+        if new_status not in ['Active', 'Inactive']:
+            return Response(
+                {'detail': 'Status must be Active or Inactive.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        membership.status = new_status
+        membership.save(update_fields=['status'])
+
+        return Response({
+            'message': f'Member status updated to {new_status}.',
+            'member': MembershipSerializer(membership).data
+        }, status=status.HTTP_200_OK)
+
 
 
 class ChamaViewSet(viewsets.ModelViewSet):
