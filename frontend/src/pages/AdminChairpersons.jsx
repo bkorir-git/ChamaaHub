@@ -6,7 +6,6 @@ import {
     Plus,
     Search,
     RefreshCw,
-    X,
     UserRound,
     Building2,
     Mail,
@@ -89,6 +88,12 @@ export default function AdminChairpersons() {
 
     const handleSubmit = async (e) => {
         e.preventDefault();
+
+        if (!form.chama) {
+            setError("Please select a Chama.");
+            return;
+        }
+
         setSaving(true);
         setError("");
         setSuccess("");
@@ -125,7 +130,7 @@ export default function AdminChairpersons() {
                     : data
                     ? Object.entries(data)
                         .map(([key, value]) =>
-                            `${key}: ${Array.isArray(value) ? value.join(", ") : value}`
+                            `${key}: ${Array.isArray(value) ? value.join(", ") : typeof value === "object" ? JSON.stringify(value) : value}`
                         )
                         .join(" | ")
                     : "Failed to create Chairperson account.";
@@ -220,7 +225,6 @@ export default function AdminChairpersons() {
 
             {/* STATISTICS */}
             <div className="row g-3 mb-4">
-
                 <div className="col-12 col-md-4">
                     <div className="card border-0 shadow-sm h-100">
                         <div className="card-body p-4 d-flex justify-content-between align-items-center">
@@ -235,7 +239,6 @@ export default function AdminChairpersons() {
                                     Registered leadership accounts
                                 </small>
                             </div>
-
                             <div className="rounded-3 bg-primary bg-opacity-10 text-primary p-3">
                                 <Users size={27} />
                             </div>
@@ -257,7 +260,6 @@ export default function AdminChairpersons() {
                                     Currently active accounts
                                 </small>
                             </div>
-
                             <div className="rounded-3 bg-success bg-opacity-10 text-success p-3">
                                 <UserRound size={27} />
                             </div>
@@ -279,7 +281,6 @@ export default function AdminChairpersons() {
                                     Groups available for assignment
                                 </small>
                             </div>
-
                             <div className="rounded-3 bg-info bg-opacity-10 text-info p-3">
                                 <Building2 size={27} />
                             </div>
@@ -290,7 +291,6 @@ export default function AdminChairpersons() {
 
             {/* CHAIRPERSON DIRECTORY */}
             <div className="card border-0 shadow-sm">
-
                 <div className="card-header bg-white border-bottom py-3 px-4">
                     <div className="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
                         <div>
@@ -322,7 +322,6 @@ export default function AdminChairpersons() {
                         <span className="input-group-text bg-light border-end-0">
                             <Search size={17} className="text-muted" />
                         </span>
-
                         <input
                             type="text"
                             value={search}
@@ -336,10 +335,7 @@ export default function AdminChairpersons() {
                 {/* TABLE */}
                 {loading ? (
                     <div className="text-center py-5">
-                        <div
-                            className="spinner-border text-primary mb-3"
-                            role="status"
-                        />
+                        <div className="spinner-border text-primary mb-3" role="status" />
                         <p className="text-muted mb-0">
                             Loading Chairperson directory...
                         </p>
@@ -350,9 +346,7 @@ export default function AdminChairpersons() {
                             <Users size={32} />
                         </div>
 
-                        <h6 className="fw-bold">
-                            No Chairpersons found
-                        </h6>
+                        <h6 className="fw-bold">No Chairpersons found</h6>
 
                         <p className="text-muted small mx-auto" style={{ maxWidth: "400px" }}>
                             {search
@@ -375,18 +369,10 @@ export default function AdminChairpersons() {
                         <table className="table table-hover align-middle mb-0">
                             <thead className="table-light">
                                 <tr>
-                                    <th className="ps-4 py-3 small text-uppercase text-muted">
-                                        Chairperson
-                                    </th>
-                                    <th className="py-3 small text-uppercase text-muted">
-                                        Contact
-                                    </th>
-                                    <th className="py-3 small text-uppercase text-muted">
-                                        Assigned Chama
-                                    </th>
-                                    <th className="py-3 small text-uppercase text-muted">
-                                        Status
-                                    </th>
+                                    <th className="ps-4 py-3 small text-uppercase text-muted">Chairperson</th>
+                                    <th className="py-3 small text-uppercase text-muted">Contact</th>
+                                    <th className="py-3 small text-uppercase text-muted">Assigned Chama</th>
+                                    <th className="py-3 small text-uppercase text-muted">Status</th>
                                 </tr>
                             </thead>
 
@@ -397,22 +383,13 @@ export default function AdminChairpersons() {
                                             <div className="d-flex align-items-center gap-3">
                                                 <div
                                                     className="rounded-circle bg-primary bg-opacity-10 text-primary fw-bold d-flex align-items-center justify-content-center flex-shrink-0"
-                                                    style={{
-                                                        width: "42px",
-                                                        height: "42px",
-                                                        fontSize: "13px",
-                                                    }}
+                                                    style={{ width: "42px", height: "42px", fontSize: "13px" }}
                                                 >
                                                     {initials(person.full_name)}
                                                 </div>
-
                                                 <div>
-                                                    <div className="fw-semibold text-dark">
-                                                        {person.full_name}
-                                                    </div>
-                                                    <small className="text-muted">
-                                                        @{person.username || "—"}
-                                                    </small>
+                                                    <div className="fw-semibold text-dark">{person.full_name}</div>
+                                                    <small className="text-muted">@{person.username || "—"}</small>
                                                 </div>
                                             </div>
                                         </td>
@@ -467,18 +444,28 @@ export default function AdminChairpersons() {
                     className="modal d-block"
                     tabIndex="-1"
                     role="dialog"
-                    style={{ backgroundColor: "rgba(15, 23, 42, 0.55)" }}
+                    style={{
+                        backgroundColor: "rgba(15, 23, 42, 0.55)",
+                        zIndex: 1055,
+                    }}
                 >
-                    <div className="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
-                        <div className="modal-content border-0 shadow-lg">
-
+                    <div
+                        className="modal-dialog modal-dialog-centered modal-lg"
+                        style={{ maxHeight: "90vh" }}
+                    >
+                        <div
+                            className="modal-content border-0 shadow-lg"
+                            style={{
+                                maxHeight: "90vh",
+                                display: "flex",
+                            }}
+                        >
                             {/* MODAL HEADER */}
-                            <div className="modal-header bg-light px-4 py-3">
+                            <div className="modal-header bg-light px-4 py-3 flex-shrink-0">
                                 <div className="d-flex align-items-center gap-3">
                                     <div className="rounded-3 bg-primary bg-opacity-10 text-primary p-3">
                                         <UserPlus size={23} />
                                     </div>
-
                                     <div>
                                         <h5 className="modal-title fw-bold">
                                             Create Chairperson
@@ -497,10 +484,25 @@ export default function AdminChairpersons() {
                                 />
                             </div>
 
-                            {/* MODAL BODY */}
-                            <form onSubmit={handleSubmit}>
-                                <div className="modal-body p-4">
-
+                            {/* FORM */}
+                            <form
+                                onSubmit={handleSubmit}
+                                style={{
+                                    display: "flex",
+                                    flexDirection: "column",
+                                    minHeight: 0,
+                                    overflow: "hidden",
+                                }}
+                            >
+                                {/* MODAL BODY */}
+                                <div
+                                    className="modal-body p-4"
+                                    style={{
+                                        overflowY: "auto",
+                                        flex: "1 1 auto",
+                                        minHeight: 0,
+                                    }}
+                                >
                                     {error && (
                                         <div className="alert alert-danger d-flex align-items-start gap-2">
                                             <AlertCircle size={18} className="flex-shrink-0 mt-1" />
@@ -517,9 +519,7 @@ export default function AdminChairpersons() {
 
                                         <div className="row g-3">
                                             <div className="col-12">
-                                                <label className="form-label fw-semibold small">
-                                                    Full Name
-                                                </label>
+                                                <label className="form-label fw-semibold small">Full Name</label>
                                                 <input
                                                     name="full_name"
                                                     value={form.full_name}
@@ -531,9 +531,7 @@ export default function AdminChairpersons() {
                                             </div>
 
                                             <div className="col-md-6">
-                                                <label className="form-label fw-semibold small">
-                                                    Email Address
-                                                </label>
+                                                <label className="form-label fw-semibold small">Email Address</label>
                                                 <input
                                                     type="email"
                                                     name="email"
@@ -546,9 +544,7 @@ export default function AdminChairpersons() {
                                             </div>
 
                                             <div className="col-md-6">
-                                                <label className="form-label fw-semibold small">
-                                                    Phone Number
-                                                </label>
+                                                <label className="form-label fw-semibold small">Phone Number</label>
                                                 <input
                                                     name="phone_number"
                                                     value={form.phone_number}
@@ -572,9 +568,7 @@ export default function AdminChairpersons() {
 
                                         <div className="row g-3">
                                             <div className="col-md-6">
-                                                <label className="form-label fw-semibold small">
-                                                    Username
-                                                </label>
+                                                <label className="form-label fw-semibold small">Username</label>
                                                 <input
                                                     name="username"
                                                     value={form.username}
@@ -586,9 +580,7 @@ export default function AdminChairpersons() {
                                             </div>
 
                                             <div className="col-md-6">
-                                                <label className="form-label fw-semibold small">
-                                                    Password
-                                                </label>
+                                                <label className="form-label fw-semibold small">Password</label>
                                                 <input
                                                     type="password"
                                                     name="password"
@@ -612,9 +604,7 @@ export default function AdminChairpersons() {
                                             Chama Assignment
                                         </h6>
 
-                                        <label className="form-label fw-semibold small">
-                                            Select Chama
-                                        </label>
+                                        <label className="form-label fw-semibold small">Select Chama</label>
 
                                         <select
                                             name="chama"
@@ -623,10 +613,7 @@ export default function AdminChairpersons() {
                                             required
                                             className="form-select"
                                         >
-                                            <option value="">
-                                                Choose a Chama
-                                            </option>
-
+                                            <option value="">Choose a Chama</option>
                                             {chamas.map((chama) => (
                                                 <option key={chama.id} value={chama.id}>
                                                     {chama.name}
@@ -642,8 +629,11 @@ export default function AdminChairpersons() {
                                     </div>
                                 </div>
 
-                                {/* MODAL FOOTER */}
-                                <div className="modal-footer bg-light px-4 py-3">
+                                {/* MODAL FOOTER - ALWAYS VISIBLE */}
+                                <div
+                                    className="modal-footer bg-light px-4 py-3 flex-shrink-0"
+                                    style={{ borderTop: "1px solid #dee2e6" }}
+                                >
                                     <button
                                         type="button"
                                         onClick={() => setShowModal(false)}
