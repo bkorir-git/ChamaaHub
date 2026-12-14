@@ -37,8 +37,17 @@ export default function AdminChairpersons() {
         chama: "",
     });
 
-    const headers = {
-        Authorization: `Bearer ${localStorage.getItem("access")}`,
+    // Always retrieve the latest access token.
+    const getHeaders = () => {
+        const token = localStorage.getItem("access");
+
+        if (!token) {
+            throw new Error("Your login session has expired. Please log in again.");
+        }
+
+        return {
+            Authorization: `Bearer ${token}`,
+        };
     };
 
     const fetchData = async () => {
@@ -46,6 +55,8 @@ export default function AdminChairpersons() {
         setError("");
 
         try {
+            const headers = getHeaders();
+
             const [chairpersonResponse, chamaResponse] = await Promise.all([
                 axios.get(`${API_URL}/admin/chairpersons/`, { headers }),
                 axios.get(`${API_URL}/admin/chamas/`, { headers }),
@@ -68,6 +79,7 @@ export default function AdminChairpersons() {
         } catch (err) {
             setError(
                 err.response?.data?.detail ||
+                err.message ||
                 "Unable to load Chairperson records."
             );
         } finally {
@@ -80,10 +92,10 @@ export default function AdminChairpersons() {
     }, []);
 
     const handleChange = (e) => {
-        setForm({
-            ...form,
+        setForm((previous) => ({
+            ...previous,
             [e.target.name]: e.target.value,
-        });
+        }));
     };
 
     const handleSubmit = async (e) => {
@@ -99,6 +111,8 @@ export default function AdminChairpersons() {
         setSuccess("");
 
         try {
+            const headers = getHeaders();
+
             await axios.post(
                 `${API_URL}/admin/chairpersons/`,
                 {
@@ -121,6 +135,7 @@ export default function AdminChairpersons() {
 
             setShowModal(false);
             await fetchData();
+
         } catch (err) {
             const data = err.response?.data;
 
@@ -130,10 +145,16 @@ export default function AdminChairpersons() {
                     : data
                     ? Object.entries(data)
                         .map(([key, value]) =>
-                            `${key}: ${Array.isArray(value) ? value.join(", ") : typeof value === "object" ? JSON.stringify(value) : value}`
+                            `${key}: ${
+                                Array.isArray(value)
+                                    ? value.join(", ")
+                                    : typeof value === "object"
+                                    ? JSON.stringify(value)
+                                    : value
+                            }`
                         )
                         .join(" | ")
-                    : "Failed to create Chairperson account.";
+                    : err.message || "Failed to create Chairperson account.";
 
             setError(message);
         } finally {
@@ -629,7 +650,7 @@ export default function AdminChairpersons() {
                                     </div>
                                 </div>
 
-                                {/* MODAL FOOTER - ALWAYS VISIBLE */}
+                                {/* MODAL FOOTER */}
                                 <div
                                     className="modal-footer bg-light px-4 py-3 flex-shrink-0"
                                     style={{ borderTop: "1px solid #dee2e6" }}
