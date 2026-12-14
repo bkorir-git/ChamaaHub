@@ -79,12 +79,10 @@ export default function MemberSidebar({
                     <img
                         src="/chamaahub-logo.webp"
                         alt="ChamaaHub"
-                        className="brand-logo"
                         style={{
-                            width: "38px",
-                            height: "38px",
+                            width: collapsed ? "38px" : "150px",
+                            height: "45px",
                             objectFit: "contain",
-                            flexShrink: 0,
                         }}
                     />
 
