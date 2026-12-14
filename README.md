@@ -9,7 +9,7 @@ The platform aims to simplify group administration, improve accountability, and 
 ## 🌐 Live Application
 
 - **Frontend:** https://chamaahub-henna.vercel.app/
-- **Backend API:** https://chamaahub.onrender.com/
+- **Backend API:** https://chamaahub.onrender.com/api/v1/
 - **GitHub Repository:** https://github.com/bkorir-git/ChamaaHub
 
 ## ✨ Key Features
