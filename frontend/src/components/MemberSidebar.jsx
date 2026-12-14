@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from "react";
 import { NavLink } from "react-router-dom";
 import axios from "axios";
@@ -71,24 +72,33 @@ export default function MemberSidebar({
     return (
         <>
             {mobileOpen && (
-                <div className="sidebar-overlay" onClick={onClose}></div>
+                <div
+                    className="sidebar-overlay"
+                    onClick={onClose}
+                ></div>
             )}
 
-            <aside className={`sidebar ${collapsed ? "collapsed" : ""} ${mobileOpen ? "mobile-open" : ""}`}>
+            <aside
+                className={`sidebar ${collapsed ? "collapsed" : ""} ${
+                    mobileOpen ? "mobile-open" : ""
+                }`}
+            >
                 <div className="sidebar-brand">
                     <img
                         src="/chamaahub-logo.webp"
                         alt="ChamaaHub - Save, Contribute, Grow Together"
                         className="brand-image"
                         style={{
-                            width: isCollapsed ? "42px" : "190px",
+                            width: collapsed ? "42px" : "190px",
                             height: "auto",
                             objectFit: "contain",
                         }}
                     />
 
-
-                    <button className="mobile-close" onClick={onClose}>
+                    <button
+                        className="mobile-close"
+                        onClick={onClose}
+                    >
                         <X size={20} />
                     </button>
                 </div>
@@ -104,7 +114,9 @@ export default function MemberSidebar({
 
                 <nav className="sidebar-menu">
                     {!collapsed && (
-                        <small className="menu-label">MEMBER MENU</small>
+                        <small className="menu-label">
+                            MEMBER MENU
+                        </small>
                     )}
 
                     {menuItems.map(item => {
