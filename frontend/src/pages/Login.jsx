@@ -216,11 +216,6 @@ export default function Login() {
                         <h6 className="fw-bold mb-1">
                             Explore ChamaaHub
                         </h6>
-
-                        <small className="text-secondary">
-                            Recruiters and visitors can use the
-                            demo accounts below to explore the platform.
-                        </small>
                     </div>
 
                     {DEMO_ACCOUNTS.map((account) => (
