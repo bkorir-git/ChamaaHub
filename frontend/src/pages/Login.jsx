@@ -1,8 +1,24 @@
+
 import { useState } from "react";
 import axios from "axios";
 import { useNavigate } from "react-router-dom";
 
 const API_URL = "https://chamaahub.onrender.com/api/v1";
+
+const DEMO_ACCOUNTS = [
+    {
+        role: "Chairperson",
+        username: "brian",
+        password: "12345@korir",
+        description: "Explore group administration and financial management."
+    },
+    {
+        role: "Member",
+        username: "jane",
+        password: "12345678",
+        description: "Explore the member dashboard and group activities."
+    }
+];
 
 export default function Login() {
     const [username, setUsername] = useState("");
@@ -11,6 +27,12 @@ export default function Login() {
     const [loading, setLoading] = useState(false);
 
     const navigate = useNavigate();
+
+    const selectDemoAccount = (account) => {
+        setUsername(account.username);
+        setPassword(account.password);
+        setError("");
+    };
 
     const handleLogin = async (e) => {
         e.preventDefault();
@@ -116,10 +138,10 @@ export default function Login() {
     };
 
     return (
-        <div className="container d-flex justify-content-center align-items-center min-vh-100">
+        <div className="container d-flex justify-content-center align-items-center min-vh-100 py-4">
             <div
                 className="card shadow-sm border-0 p-4"
-                style={{ width: "400px" }}
+                style={{ width: "400px", maxWidth: "100%" }}
             >
                 <div className="text-center mb-3">
                     <img
@@ -187,6 +209,67 @@ export default function Login() {
                         {loading ? "Signing in..." : "Login"}
                     </button>
                 </form>
+
+                {/* Recruiter Demo Access */}
+                <div className="mt-4 pt-3 border-top">
+                    <div className="text-center mb-3">
+                        <h6 className="fw-bold mb-1">
+                            Explore ChamaaHub
+                        </h6>
+
+                        <small className="text-secondary">
+                            Recruiters and visitors can use the
+                            demo accounts below to explore the platform.
+                        </small>
+                    </div>
+
+                    {DEMO_ACCOUNTS.map((account) => (
+                        <div
+                            key={account.role}
+                            className="border rounded p-3 mb-2"
+                        >
+                            <div className="d-flex justify-content-between align-items-center mb-2">
+                                <span className="fw-semibold">
+                                    {account.role} Demo
+                                </span>
+
+                                <span className="badge bg-primary-subtle text-primary">
+                                    Demo Account
+                                </span>
+                            </div>
+
+                            <small className="text-secondary d-block mb-2">
+                                {account.description}
+                            </small>
+
+                            <div className="small mb-2">
+                                <div>
+                                    <strong>Username:</strong>{" "}
+                                    {account.username}
+                                </div>
+
+                                <div>
+                                    <strong>Password:</strong>{" "}
+                                    {account.password}
+                                </div>
+                            </div>
+
+                            <button
+                                type="button"
+                                className="btn btn-outline-primary btn-sm w-100"
+                                onClick={() => selectDemoAccount(account)}
+                            >
+                                Use {account.role} Account
+                            </button>
+                        </div>
+                    ))}
+
+                    <p className="text-center text-secondary mb-0 mt-3">
+                        <small>
+                            Demo access is provided for evaluation purposes.
+                        </small>
+                    </p>
+                </div>
             </div>
         </div>
     );
