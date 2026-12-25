@@ -258,12 +258,6 @@ export default function Login() {
                             </button>
                         </div>
                     ))}
-
-                    <p className="text-center text-secondary mb-0 mt-3">
-                        <small>
-                            Demo access is provided for evaluation purposes.
-                        </small>
-                    </p>
                 </div>
             </div>
         </div>
